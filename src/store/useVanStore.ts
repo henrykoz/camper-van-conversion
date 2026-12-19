@@ -1,0 +1,359 @@
+import { create } from 'zustand';
+import { DriveSide, FloorVariant } from '../data/vanSpecs';
+import type { FanPosition, SolarLayoutId } from '../components/scene/RoofEquipment';
+import type {
+  CushionMaterial,
+  KitchenFinish,
+  LiningMaterial,
+  PlyFinish,
+  WorktopFinish,
+} from '../components/scene/PlyLining';
+import {
+  CamperComponent,
+  LAYOUT_PRESETS,
+  LayoutPresetId,
+} from '../data/starterComponents';
+
+export type ShellVisibilityMode = 'solid' | 'xray' | 'hidden';
+export type RearDoorAngle = 0 | 90 | 180 | 270;
+export type CabSeat = 'driver' | 'bench';
+export type CabSeparation = 'open' | 'bulkhead' | 'curtains' | 'divider';
+
+export type CameraPreset =
+  | 'perspective'
+  | 'top'
+  | 'left'
+  | 'right'
+  | 'rear'
+  | 'interior';
+
+export interface ShellVisibility {
+  roof: ShellVisibilityMode;
+  leftWall: ShellVisibilityMode;
+  rightWall: ShellVisibilityMode;
+  rearDoors: ShellVisibilityMode;
+  cab: ShellVisibilityMode;
+}
+
+/**
+ * Mirrors preset component X positions when switching between UK (RHD, left sliding door)
+ * and EU/US (LHD, right sliding door) so furniture stays against the solid wall
+ * and the sliding door entry stays clear.
+ */
+function getComponentsForPreset(
+  presetId: LayoutPresetId,
+  driveSide: DriveSide,
+): CamperComponent[] {
+  // The front lounge mirrors its seating locally. Its rear pods stay left/right.
+  const flip = driveSide === 'RHD' && presetId !== 'front-lounge' ? -1 : 1;
+  return LAYOUT_PRESETS[presetId].components.map((c) => ({
+    ...c,
+    position: {
+      ...c.position,
+      x: c.position.x * flip,
+    },
+  }));
+}
+
+export interface ContextMenuState {
+  componentId: string;
+  x: number;
+  y: number;
+}
+
+interface VanState {
+  // Vehicle configuration
+  driveSide: DriveSide;
+  floorVariant: FloorVariant;
+  cabSeparation: CabSeparation;
+  cabDividerMode: ShellVisibilityMode;
+  cabCurtainsOpen: boolean;
+  slidingDoorOpen: boolean;
+  rearDoorAngle: RearDoorAngle;
+  rearFacing: Record<CabSeat, boolean>;
+  /** Lounge layouts: false = sofa mode, true = middle infill expanded into a double bed */
+  bedExpanded: boolean;
+  fanPosition: FanPosition;
+  solarRackMode: ShellVisibilityMode;
+  solarPanelsMode: ShellVisibilityMode;
+  /** Roof solar packing — default four 200 W Renogy-class panels */
+  solarLayoutId: SolarLayoutId;
+  showWallLining: boolean;
+  showCeilingLining: boolean;
+  showInsulation: boolean;
+  plyFinish: PlyFinish;
+  benchPlyFinish: PlyFinish;
+  wallMaterial: LiningMaterial;
+  ceilingMaterial: LiningMaterial;
+  cushionMaterial: CushionMaterial;
+  kitchenFinish: KitchenFinish;
+  worktopFinish: WorktopFinish;
+  tableFinish: WorktopFinish;
+
+  // Shell visibility & visual aids
+  shell: ShellVisibility;
+  sofaCushionsMode: ShellVisibilityMode;
+  sofaBoxesMode: ShellVisibilityMode;
+  /** Per-item display overrides (Solid / X-Ray / Hide) set via right-click menu */
+  itemModes: Record<string, ShellVisibilityMode>;
+  contextMenu: ContextMenuState | null;
+  detailsComponentId: string | null;
+  showGrid: boolean;
+  showDimensions: boolean;
+
+  // Camera
+  cameraPreset: CameraPreset;
+  cameraRequestCount: number;
+
+  // Interior components & layout preset
+  layoutPreset: LayoutPresetId;
+  components: CamperComponent[];
+  selectedComponentId: string | null;
+
+  // Actions
+  setDriveSide: (side: DriveSide) => void;
+  setFloorVariant: (variant: FloorVariant) => void;
+  setCabSeparation: (cabSeparation: CabSeparation) => void;
+  setCabDividerMode: (mode: ShellVisibilityMode) => void;
+  setCabCurtainsOpen: (open: boolean) => void;
+  setSlidingDoorOpen: (open: boolean) => void;
+  setRearDoorAngle: (angle: RearDoorAngle) => void;
+  setRearFacing: (seat: CabSeat, rear: boolean) => void;
+  setBedExpanded: (expanded: boolean) => void;
+  setFanPosition: (pos: FanPosition) => void;
+  setSolarRackMode: (mode: ShellVisibilityMode) => void;
+  setSolarPanelsMode: (mode: ShellVisibilityMode) => void;
+  setSolarLayoutId: (id: SolarLayoutId) => void;
+  setShowWallLining: (show: boolean) => void;
+  setShowCeilingLining: (show: boolean) => void;
+  setShowInsulation: (show: boolean) => void;
+  setPlyFinish: (finish: PlyFinish) => void;
+  setBenchPlyFinish: (finish: PlyFinish) => void;
+  setWallMaterial: (mat: LiningMaterial) => void;
+  setCeilingMaterial: (mat: LiningMaterial) => void;
+  setCushionMaterial: (mat: CushionMaterial) => void;
+  setKitchenFinish: (finish: KitchenFinish) => void;
+  setWorktopFinish: (finish: WorktopFinish) => void;
+  setTableFinish: (finish: WorktopFinish) => void;
+  setItemMode: (id: string, mode: ShellVisibilityMode) => void;
+  openContextMenu: (componentId: string, x: number, y: number) => void;
+  closeContextMenu: () => void;
+  setDetailsComponentId: (id: string | null) => void;
+  setShellPart: (part: keyof ShellVisibility, mode: ShellVisibilityMode) => void;
+  setSofaCushionsMode: (mode: ShellVisibilityMode) => void;
+  setSofaBoxesMode: (mode: ShellVisibilityMode) => void;
+  applyCutawayPreset: (preset: 'open' | 'xray' | 'full') => void;
+  setShowGrid: (show: boolean) => void;
+  setShowDimensions: (show: boolean) => void;
+  setCameraPreset: (preset: CameraPreset) => void;
+  setLayoutPreset: (presetId: LayoutPresetId) => void;
+  toggleComponentVisibility: (id: string) => void;
+  setAllComponentsVisible: (visible: boolean) => void;
+  selectComponent: (id: string | null) => void;
+  updateComponentPosition: (
+    id: string,
+    axis: 'x' | 'y' | 'z',
+    value: number,
+  ) => void;
+  resetLayout: () => void;
+}
+
+export const useVanStore = create<VanState>((set) => ({
+  // Default to UK version (RHD: steering wheel on right, sliding door on left/nearside)
+  driveSide: 'RHD',
+  floorVariant: 'FWD_LOW',
+  cabSeparation: 'divider',
+  cabDividerMode: 'solid',
+  cabCurtainsOpen: true,
+  slidingDoorOpen: true,
+  rearDoorAngle: 0,
+  rearFacing: { driver: false, bench: false },
+  bedExpanded: false,
+  fanPosition: 'front',
+  solarRackMode: 'solid',
+  solarPanelsMode: 'solid',
+  solarLayoutId: 'fourPack',
+  showWallLining: true,
+  showCeilingLining: true,
+  showInsulation: true,
+  plyFinish: 'natural',
+  benchPlyFinish: 'natural',
+  wallMaterial: 'ply',
+  ceilingMaterial: 'ply',
+  cushionMaterial: 'slate',
+  kitchenFinish: 'darkSlate',
+  worktopFinish: 'oak',
+  tableFinish: 'oak',
+
+  shell: {
+    roof: 'xray',
+    leftWall: 'solid',
+    rightWall: 'solid',
+    rearDoors: 'hidden',
+    cab: 'solid',
+  },
+  sofaCushionsMode: 'solid',
+  sofaBoxesMode: 'solid',
+  itemModes: {},
+  contextMenu: null,
+  detailsComponentId: null,
+  showGrid: true,
+  showDimensions: false,
+
+  cameraPreset: 'perspective',
+  cameraRequestCount: 0,
+
+  layoutPreset: 'lengthwise-twin',
+  components: getComponentsForPreset('lengthwise-twin', 'RHD'),
+  selectedComponentId: null,
+
+  setDriveSide: (driveSide) =>
+    set((state) => {
+      if (state.driveSide === driveSide) return state;
+      if (state.layoutPreset === 'front-lounge') return { driveSide };
+      return {
+        driveSide,
+        components: state.components.map((c) => ({
+          ...c,
+          position: { ...c.position, x: -c.position.x },
+        })),
+      };
+    }),
+
+  setFloorVariant: (floorVariant) => set({ floorVariant }),
+  setCabSeparation: (cabSeparation) => set({ cabSeparation }),
+  setCabDividerMode: (cabDividerMode) => set({ cabDividerMode }),
+  setCabCurtainsOpen: (cabCurtainsOpen) => set({ cabCurtainsOpen }),
+  setSlidingDoorOpen: (slidingDoorOpen) => set({ slidingDoorOpen }),
+  setRearDoorAngle: (rearDoorAngle) =>
+    set((state) => ({
+      rearDoorAngle,
+      // Automatically show the rear doors if the user picks an opening angle while hidden
+      shell:
+        state.shell.rearDoors === 'hidden'
+          ? { ...state.shell, rearDoors: 'solid' }
+          : state.shell,
+    })),
+  setRearFacing: (seat, rear) =>
+    set((state) => ({ rearFacing: { ...state.rearFacing, [seat]: rear } })),
+  setBedExpanded: (bedExpanded) => set({ bedExpanded }),
+  setFanPosition: (fanPosition) => set({ fanPosition }),
+  setSolarRackMode: (solarRackMode) => set({ solarRackMode }),
+  setSolarPanelsMode: (solarPanelsMode) => set({ solarPanelsMode }),
+  setSolarLayoutId: (solarLayoutId) => set({ solarLayoutId }),
+  setShowWallLining: (showWallLining) => set({ showWallLining }),
+  setShowCeilingLining: (showCeilingLining) => set({ showCeilingLining }),
+  setShowInsulation: (showInsulation) => set({ showInsulation }),
+  setPlyFinish: (plyFinish) => set({ plyFinish }),
+  setBenchPlyFinish: (benchPlyFinish) => set({ benchPlyFinish }),
+  setWallMaterial: (wallMaterial) => set({ wallMaterial }),
+  setCeilingMaterial: (ceilingMaterial) => set({ ceilingMaterial }),
+  setCushionMaterial: (cushionMaterial) => set({ cushionMaterial }),
+  setKitchenFinish: (kitchenFinish) => set({ kitchenFinish }),
+  setWorktopFinish: (worktopFinish) => set({ worktopFinish }),
+  setTableFinish: (tableFinish) => set({ tableFinish }),
+  setItemMode: (id, mode) =>
+    set((state) => ({
+      itemModes: { ...state.itemModes, [id]: mode },
+      components: state.components.map((c) =>
+        c.id === id ? { ...c, visible: mode !== 'hidden' } : c,
+      ),
+    })),
+  openContextMenu: (componentId, x, y) =>
+    set({
+      selectedComponentId: componentId,
+      contextMenu: { componentId, x, y },
+    }),
+  closeContextMenu: () => set({ contextMenu: null }),
+  setDetailsComponentId: (detailsComponentId) =>
+    set({ detailsComponentId, contextMenu: null }),
+
+  setShellPart: (part, mode) =>
+    set((state) => ({
+      shell: { ...state.shell, [part]: mode },
+    })),
+  setSofaCushionsMode: (sofaCushionsMode) => set({ sofaCushionsMode }),
+  setSofaBoxesMode: (sofaBoxesMode) => set({ sofaBoxesMode }),
+
+  applyCutawayPreset: (preset) =>
+    set(() => {
+      if (preset === 'open') {
+        return {
+          shell: {
+            roof: 'hidden',
+            leftWall: 'solid',
+            rightWall: 'solid',
+            rearDoors: 'hidden',
+            cab: 'solid',
+          },
+        };
+      }
+      if (preset === 'xray') {
+        return {
+          shell: {
+            roof: 'xray',
+            leftWall: 'xray',
+            rightWall: 'xray',
+            rearDoors: 'xray',
+            cab: 'xray',
+          },
+        };
+      }
+      return {
+        shell: {
+          roof: 'solid',
+          leftWall: 'solid',
+          rightWall: 'solid',
+          rearDoors: 'solid',
+          cab: 'solid',
+        },
+      };
+    }),
+
+  setShowGrid: (showGrid) => set({ showGrid }),
+  setShowDimensions: (showDimensions) => set({ showDimensions }),
+
+  setCameraPreset: (cameraPreset) =>
+    set((state) => ({
+      cameraPreset,
+      cameraRequestCount: state.cameraRequestCount + 1,
+    })),
+
+  setLayoutPreset: (layoutPreset) =>
+    set((state) => ({
+      layoutPreset,
+      bedExpanded: false,
+      components: getComponentsForPreset(layoutPreset, state.driveSide),
+      selectedComponentId: null,
+    })),
+
+  toggleComponentVisibility: (id) =>
+    set((state) => ({
+      components: state.components.map((c) =>
+        c.id === id ? { ...c, visible: !c.visible } : c,
+      ),
+    })),
+
+  setAllComponentsVisible: (visible) =>
+    set((state) => ({
+      components: state.components.map((c) => ({ ...c, visible })),
+    })),
+
+  selectComponent: (selectedComponentId) => set({ selectedComponentId }),
+
+  updateComponentPosition: (id, axis, value) =>
+    set((state) => ({
+      components: state.components.map((c) =>
+        c.id === id
+          ? { ...c, position: { ...c.position, [axis]: Math.round(value) } }
+          : c,
+      ),
+    })),
+
+  resetLayout: () =>
+    set((state) => ({
+      bedExpanded: false,
+      components: getComponentsForPreset(state.layoutPreset, state.driveSide),
+      selectedComponentId: null,
+    })),
+}));

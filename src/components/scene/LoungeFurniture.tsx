@@ -1,0 +1,388 @@
+import * as THREE from 'three';
+import { Edges, RoundedBox } from '@react-three/drei';
+import { CamperComponent } from '../../data/starterComponents';
+import { mm } from '../../data/vanSpecs';
+import { useVanStore } from '../../store/useVanStore';
+import { CUSHION_MATERIAL_META, useUpholsteryTexture } from './PlyLining';
+
+interface Finish {
+  edgeColor: string;
+  emissive: string;
+  emissiveIntensity: number;
+  plyMat?: {
+    map?: THREE.CanvasTexture;
+    color: string;
+    roughness: number;
+    metalness?: number;
+    emissive: string;
+    emissiveIntensity: number;
+  };
+}
+
+interface FurnitureProps extends Finish {
+  item: CamperComponent;
+}
+
+/** Floor origin; null height leaves only the removable table's floor socket. */
+export function PedestalTable({
+  width,
+  depth,
+  height,
+  color,
+  tableTex,
+  tableRoughness = 0.55,
+  xray = false,
+  edgeColor,
+  ...highlight
+}: Finish & {
+  width: number;
+  depth: number;
+  height: number | null;
+  color: string;
+  tableTex?: THREE.CanvasTexture;
+  tableRoughness?: number;
+  xray?: boolean;
+}) {
+  return (
+    <group name="pedestal-table">
+      <mesh position={[0, 0.004, 0]}>
+        <cylinderGeometry args={[0.07, 0.07, 0.008, 24]} />
+        <meshStandardMaterial color="#94a3b8" roughness={0.3} metalness={0.85} />
+      </mesh>
+      {height !== null && (
+        <>
+          <mesh position={[0, (height - 0.029) / 2, 0]} castShadow={!xray}>
+            <cylinderGeometry args={[0.03, 0.03, height - 0.045, 20]} />
+            <meshStandardMaterial color="#cbd5e1" roughness={0.25} metalness={0.85} {...highlight} />
+          </mesh>
+          <mesh position={[0, height - 0.031, 0]}>
+            <cylinderGeometry args={[0.09, 0.09, 0.012, 24]} />
+            <meshStandardMaterial color="#94a3b8" roughness={0.3} metalness={0.85} />
+          </mesh>
+          <mesh name="oak-tabletop" position={[0, height - 0.0125, 0]} castShadow={!xray} receiveShadow={!xray}>
+            <boxGeometry args={[width, 0.025, depth]} />
+            <meshStandardMaterial
+              map={tableTex}
+              color={color}
+              roughness={tableRoughness}
+              transparent={xray}
+              opacity={xray ? 0.22 : 1}
+              depthWrite={!xray}
+              {...highlight}
+            />
+            <Edges color={xray ? '#38bdf8' : edgeColor} threshold={20} />
+          </mesh>
+        </>
+      )}
+    </group>
+  );
+}
+
+/**
+ * Lagun-style swivel table mounted to the aisle face of one twin bench.
+ * Floor origin at x=0 (centre of the aisle); mountSign indicates which bench holds the bracket.
+ * Null height leaves only the slim aluminium mounting plate on the bench face (stowed for bed mode).
+ */
+export function LagunTable({
+  width,
+  depth,
+  height,
+  color,
+  tableTex,
+  tableRoughness = 0.55,
+  xray = false,
+  mountX,
+  edgeColor,
+  ...highlight
+}: Finish & {
+  width: number;
+  depth: number;
+  height: number | null;
+  color: string;
+  tableTex?: THREE.CanvasTexture;
+  tableRoughness?: number;
+  xray?: boolean;
+  /** Signed X offset from aisle centre to the bench face carrying the Lagun bracket (m) */
+  mountX: number;
+}) {
+  const sign = mountX < 0 ? -1 : 1;
+  const alu = { color: '#cbd5e1', roughness: 0.28, metalness: 0.82, ...highlight };
+  const knob = { color: '#1e293b', roughness: 0.55, metalness: 0.2 };
+  const legX = mountX - sign * 0.038;
+  const armLen = Math.abs(legX);
+
+  return (
+    <group name="lagun-table">
+      {/* Slim aluminium Lagun wall mounting plate bolted to the bench base (always stays) */}
+      <mesh position={[mountX - sign * 0.008, 0.24, 0]}>
+        <boxGeometry args={[0.016, 0.17, 0.1]} />
+        <meshStandardMaterial {...alu} />
+      </mesh>
+      <mesh position={[mountX - sign * 0.022, 0.24, 0]}>
+        <boxGeometry args={[0.024, 0.13, 0.055]} />
+        <meshStandardMaterial color="#94a3b8" roughness={0.35} metalness={0.8} />
+      </mesh>
+
+      {height !== null && (
+        <>
+          {/* Vertical Lagun anodized leg */}
+          <mesh position={[legX, (0.14 + (height - 0.07)) / 2, 0]} castShadow>
+            <boxGeometry args={[0.036, height - 0.21, 0.036]} />
+            <meshStandardMaterial {...alu} />
+          </mesh>
+          {/* Black height-lock handle at mounting bracket */}
+          <mesh position={[legX, 0.24, 0.042]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.012, 0.012, 0.05, 12]} />
+            <meshStandardMaterial {...knob} />
+          </mesh>
+          {/* Horizontal Lagun swivel arm reaching from bench-mounted leg to table centre */}
+          <mesh position={[legX / 2, height - 0.06, 0]} castShadow>
+            <boxGeometry args={[armLen + 0.04, 0.036, 0.045]} />
+            <meshStandardMaterial {...alu} />
+          </mesh>
+          {/* Swivel pivot hub & lock knob under tabletop */}
+          <mesh position={[0, height - 0.042, 0]}>
+            <cylinderGeometry args={[0.055, 0.055, 0.024, 20]} />
+            <meshStandardMaterial {...alu} />
+          </mesh>
+          <mesh position={[0, height - 0.068, 0.04]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.011, 0.011, 0.045, 12]} />
+            <meshStandardMaterial {...knob} />
+          </mesh>
+          {/* Oak / laminate tabletop with gently rounded corners */}
+          <RoundedBox
+            name="oak-tabletop"
+            position={[0, height - 0.0125, 0]}
+            args={[width, 0.025, depth]}
+            radius={0.01}
+            smoothness={4}
+            castShadow={!xray}
+            receiveShadow={!xray}
+          >
+            <meshStandardMaterial
+              map={tableTex}
+              color={color}
+              roughness={tableRoughness}
+              transparent={xray}
+              opacity={xray ? 0.22 : 1}
+              depthWrite={!xray}
+              {...highlight}
+            />
+          </RoundedBox>
+        </>
+      )}
+    </group>
+  );
+}
+
+export function FrontLounge({ item, edgeColor, plyMat, ...highlight }: FurnitureProps) {
+  const expanded = useVanStore((s) => s.bedExpanded);
+  const mirror = useVanStore((s) => s.driveSide === 'RHD' ? -1 : 1);
+  const sofaCushionsMode = useVanStore((s) => s.sofaCushionsMode);
+  const sofaBoxesMode = useVanStore((s) => s.sofaBoxesMode);
+  const cushionMaterial = useVanStore((s) => s.cushionMaterial);
+  const cushionMeta = CUSHION_MATERIAL_META[cushionMaterial];
+  const fabricTex = useUpholsteryTexture();
+  const cushionXray = sofaCushionsMode === 'xray';
+  const boxXray = sofaBoxesMode === 'xray';
+  const rawBaseMat = plyMat ?? { color: '#c8a878', roughness: 0.75, ...highlight };
+  const baseMat = boxXray
+    ? { ...rawBaseMat, transparent: true, opacity: 0.18, depthWrite: false }
+    : rawBaseMat;
+  const w = mm(item.dimensions.width);
+  const d = mm(item.dimensions.depth);
+  const h = mm(item.dimensions.height);
+  const pad = 0.13;
+  const base = h - pad;
+  // Measure from the solid wall towards the sliding door, and from the cab back.
+  const seat = 0.66; // long arm depth into the aisle (unchanged)
+  const front = 0.63; // short-arm (front return) thickness along Z
+  // Short arm spans the full interior width (was ~1.19 m / two-thirds).
+  const span = w - 0.02;
+  const table = { width: 0.45, depth: 0.65, z: front + 0.09 };
+  // Pedestal sits in the L crook (aisle side of the long arm), not past a truncated return.
+  const tableX = seat + 0.08;
+  const tableEnd = table.z + table.depth;
+  const fabric = cushionXray
+    ? { ...highlight, color: cushionMeta.color, roughness: cushionMeta.roughness, transparent: true, opacity: 0.18, depthWrite: false }
+    : { ...highlight, map: cushionMeta.textured ? fabricTex : undefined, color: cushionMeta.color, roughness: cushionMeta.roughness };
+
+  function cushion(x: number, z: number, width: number, depth: number) {
+    if (sofaCushionsMode === 'hidden') return null;
+    return (
+      <RoundedBox name="seat-pad" position={[x + width / 2, base + pad / 2, z + depth / 2]}
+        args={[width, pad, depth]} radius={0.025} smoothness={2} castShadow={!cushionXray} receiveShadow={!cushionXray}>
+        <meshStandardMaterial {...fabric} />
+      </RoundedBox>
+    );
+  }
+
+  function ply(x: number, z: number, width: number, depth: number, height: number) {
+    if (sofaBoxesMode === 'hidden') return null;
+    return (
+      <mesh position={[x + width / 2, base - height / 2, z + depth / 2]} castShadow={!boxXray} receiveShadow={!boxXray}>
+        <boxGeometry args={[width, height, depth]} />
+        <meshStandardMaterial {...baseMat} />
+        <Edges color={boxXray ? '#38bdf8' : edgeColor} threshold={20} />
+      </mesh>
+    );
+  }
+
+  return (
+    <group scale={[mirror, 1, 1]}>
+      <group position={[-w / 2, -h / 2, -d / 2]}>
+        {/* Storage plinth steps in at the rear wheel housing. */}
+        {ply(0.01, 0.01, span - 0.02, front - 0.01, base)}
+        {ply(0.25, front, seat - 0.26, d - front - 0.01, base)}
+        {ply(0.01, front, 0.24, d - front - 0.01, 0.035)}
+        {cushion(0, 0, span, front)}
+        {cushion(0, front, seat, tableEnd - front)}
+        {cushion(0, tableEnd, seat, d - tableEnd)}
+
+        {/* Partial-height bulkhead / splashback along the short arm (cab face).
+            Spans the full return width; top sits ~60 mm above the backrest/armrest
+            crest (backrest top ≈ seat + 455 mm) and well below the H2 ceiling. */}
+        {(() => {
+          const backrestTop = h + 0.455;
+          const bulkheadTop = backrestTop + 0.06; // slightly above armrests
+          const bulkheadH = bulkheadTop - h; // rises from cushion top
+          const bulkheadT = 0.028;
+          return (
+            <mesh
+              name="lounge-short-arm-bulkhead"
+              position={[span / 2, h + bulkheadH / 2, bulkheadT / 2 + 0.012]}
+              castShadow
+              receiveShadow
+            >
+              <boxGeometry args={[span - 0.04, bulkheadH, bulkheadT]} />
+              <meshStandardMaterial {...baseMat} />
+              <Edges color={edgeColor} threshold={20} />
+            </mesh>
+          );
+        })()}
+
+        <group position={[tableX + table.width / 2, 0, table.z + table.depth / 2]}>
+          <PedestalTable width={table.width} depth={table.depth} height={expanded ? base : 0.72}
+            color="#d6b98c" edgeColor={edgeColor} {...highlight} />
+        </group>
+        {expanded ? (
+          <group name="bed-infill">
+            {/* Pull-outs surround the lowered top, leaving its footprint unobstructed. */}
+            {ply(span, 0, w - span, d, 0.025)}
+            {ply(seat, front, span - seat, table.z - front, 0.025)}
+            {ply(seat, table.z, tableX - seat, table.depth, 0.025)}
+            {ply(seat, tableEnd, span - seat, d - tableEnd, 0.025)}
+            {[0.08, d / 2, d - 0.08].map((z) => (
+              <mesh key={z} position={[w - 0.26, (base - 0.025) / 2, z]}>
+                <boxGeometry args={[0.04, base - 0.025, 0.04]} />
+                <meshStandardMaterial color="#475569" metalness={0.6} />
+              </mesh>
+            ))}
+            {cushion(seat, front, span - seat, tableEnd - front)}
+            {cushion(seat, tableEnd, span - seat, d - tableEnd)}
+            {cushion(span, 0, w - span, d / 2)}
+            {cushion(span, d / 2, w - span, d / 2)}
+          </group>
+        ) : (
+          <group name="l-backrests">
+            <RoundedBox position={[span / 2, h + 0.23, 0.09]} rotation={[-0.1, 0, 0]}
+              args={[span - 0.02, 0.45, pad]} radius={0.035} smoothness={2} castShadow>
+              <meshStandardMaterial {...fabric} />
+            </RoundedBox>
+            <RoundedBox position={[0.09, h + 0.23, d / 2 + 0.09]} rotation={[0, 0, 0.1]}
+              args={[pad, 0.45, d - 0.2]} radius={0.035} smoothness={2} castShadow>
+              <meshStandardMaterial {...fabric} />
+            </RoundedBox>
+          </group>
+        )}
+      </group>
+    </group>
+  );
+}
+
+/** Soft fillet for twin lounge seat cushions / outer armrests (~8 mm). */
+const TWIN_FILLET = 0.008;
+/** Clear gap between the twin sofas after accounting for ribs + 6 mm ply lining (446 mm). */
+const TWIN_SEAT_GAP = 0.446;
+const OUTER_ARMREST_H = TWIN_SEAT_GAP; // 446 mm tall above the cushion (= width between the two sofas)
+
+/**
+ * Lengthwise twin lounge bench (620 × 1950).
+ * Wall-side backrest/armrest on each outer edge: height = gap between the two sofas (446 mm),
+ * thickness = seat cushion thickness (~130 mm) so full seat depth remains usable.
+ * In double-bed mode, Bench A's armrest moves into the centre aisle as the infill mattress.
+ */
+export function TwinLoungeBench({ item, edgeColor, plyMat, ...highlight }: FurnitureProps) {
+  const bedExpanded = useVanStore((s) => s.bedExpanded);
+  const sofaCushionsMode = useVanStore((s) => s.sofaCushionsMode);
+  const sofaBoxesMode = useVanStore((s) => s.sofaBoxesMode);
+  const cushionMaterial = useVanStore((s) => s.cushionMaterial);
+  const cushionMeta = CUSHION_MATERIAL_META[cushionMaterial];
+  const fabricTex = useUpholsteryTexture();
+  const cushionXray = sofaCushionsMode === 'xray';
+  const boxXray = sofaBoxesMode === 'xray';
+  const rawBaseMat = plyMat ?? { color: '#c8a878', roughness: 0.75, ...highlight };
+  const baseMat = boxXray
+    ? { ...rawBaseMat, transparent: true, opacity: 0.18, depthWrite: false }
+    : rawBaseMat;
+  const isDoorBench = item.id === 'bed-twin-nearside';
+  const armrestRemoved = !isDoorBench && bedExpanded;
+
+  const w = mm(item.dimensions.width);
+  const d = mm(item.dimensions.depth);
+  const h = mm(item.dimensions.height);
+  const baseH = h * 0.76;
+  const padH = h * 0.24;
+  // +1 = aisle toward +X (left/offside bench); outer/wall edge toward −X
+  const aisleSign = item.position.x < 0 ? 1 : -1;
+  const outerSign = -aisleSign;
+  const fabric = cushionXray
+    ? { ...highlight, color: cushionMeta.color, roughness: cushionMeta.roughness, transparent: true, opacity: 0.18, depthWrite: false }
+    : { ...highlight, map: cushionMeta.textured ? fabricTex : undefined, color: cushionMeta.color, roughness: cushionMeta.roughness };
+  // Wall-edge armrest: cushion-thick (~130 mm) × 446 mm tall (matches gap between the two sofas)
+  const armrestT = padH;
+  const armrestX = outerSign * (w / 2 - armrestT / 2);
+  const cushionTop = h * 0.38 + padH / 2;
+  const armrestY = cushionTop + OUTER_ARMREST_H / 2;
+
+  return (
+    <group name="twin-lounge-bench">
+      {sofaBoxesMode !== 'hidden' && (
+        <mesh name="seat-base" position={[0, -h * 0.12, 0]} castShadow={!boxXray} receiveShadow={!boxXray}>
+          <boxGeometry args={[w - 0.02, baseH, d - 0.02]} />
+          <meshStandardMaterial {...baseMat} />
+          <Edges color={boxXray ? '#38bdf8' : edgeColor} threshold={20} />
+        </mesh>
+      )}
+
+      {sofaCushionsMode !== 'hidden' && (
+        <RoundedBox
+          name="seat-cushion"
+          position={[0, h * 0.38, 0]}
+          args={[w, padH, d]}
+          radius={TWIN_FILLET}
+          smoothness={4}
+          castShadow={!cushionXray}
+          receiveShadow={!cushionXray}
+        >
+          <meshStandardMaterial {...fabric} />
+        </RoundedBox>
+      )}
+
+      {/* Upright wall armrest — full sofa length (d) × 446 mm tall (= gap between the two sofas) */}
+      {!armrestRemoved && sofaCushionsMode !== 'hidden' && (
+        <RoundedBox
+          name="outer-armrest"
+          position={[armrestX, armrestY, 0]}
+          args={[armrestT, OUTER_ARMREST_H, d]}
+          radius={0.02}
+          smoothness={4}
+          castShadow={!cushionXray}
+          receiveShadow={!cushionXray}
+        >
+          <meshStandardMaterial {...fabric} />
+        </RoundedBox>
+      )}
+    </group>
+  );
+}
