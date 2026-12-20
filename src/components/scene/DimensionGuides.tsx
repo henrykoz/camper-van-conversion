@@ -1,6 +1,7 @@
 import { Html, Line } from '@react-three/drei';
 import { ESPRINTER_L2H2_SPECS, mm } from '../../data/vanSpecs';
 import { useVanStore } from '../../store/useVanStore';
+import { getFloorHeightMm } from './CargoFloor';
 
 interface DimensionLineProps {
   start: [number, number, number];
@@ -34,10 +35,14 @@ function DimensionLine({
 }
 
 export function DimensionGuides() {
-  const { floorVariant, showDimensions } = useVanStore();
+  const { floorVariant, showDimensions, showFloor, subfloorThickness, floorMaterial } =
+    useVanStore();
   if (!showDimensions) return null;
 
   const specs = ESPRINTER_L2H2_SPECS[floorVariant];
+  const floorMm = getFloorHeightMm(showFloor, subfloorThickness, floorMaterial);
+  const floorY = mm(floorMm);
+  const effectiveHeightMm = specs.interiorHeight - floorMm;
   const L = mm(specs.cargoLength);
   const W = mm(specs.maxWidth);
   const halfW = W / 2;
@@ -69,11 +74,15 @@ export function DimensionGuides() {
         color="#f59e0b"
       />
 
-      {/* Interior Height */}
+      {/* Interior Height (adjusted for finished floor build-up) */}
       <DimensionLine
-        start={[-halfW - 0.24, 0, L]}
+        start={[-halfW - 0.24, floorY, L]}
         end={[-halfW - 0.24, H, L]}
-        label={`${specs.interiorHeight.toLocaleString()} mm height`}
+        label={
+          floorMm > 0
+            ? `${effectiveHeightMm.toLocaleString()} mm height (−${floorMm} mm floor)`
+            : `${specs.interiorHeight.toLocaleString()} mm height`
+        }
       />
     </group>
   );

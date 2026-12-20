@@ -18,6 +18,16 @@ import {
   PLY_FINISH_META,
   PlyFinish,
 } from '../scene/PlyLining';
+import {
+  FLOOR_MATERIAL_META,
+  FLOOR_MATERIAL_ORDER,
+  FloorMaterial,
+  getFloorHeightMm,
+  SubfloorThickness,
+} from '../scene/CargoFloor';
+import { LTRACK_FINISH_META, LTrackFinish } from '../scene/LTrackSystem';
+import { BUNK_FRAME_META, BunkFrameFinish } from '../scene/HangingBunk';
+import { ESPRINTER_L2H2_SPECS } from '../../data/vanSpecs';
 
 const LINING_OPTIONS: { id: LiningMaterial; label: string }[] = (
   ['ply', 'grey', 'silver', 'cream', 'slatted'] as LiningMaterial[]
@@ -86,6 +96,9 @@ export function LeftSidebar() {
     setSofaCushionsMode,
     sofaBoxesMode,
     setSofaBoxesMode,
+    layoutPreset,
+    toiletSlidOut,
+    setToiletSlidOut,
     applyCutawayPreset,
     driveSide,
     setDriveSide,
@@ -111,6 +124,27 @@ export function LeftSidebar() {
     setShowCeilingLining,
     showInsulation,
     setShowInsulation,
+    showFloor,
+    setShowFloor,
+    subfloorThickness,
+    setSubfloorThickness,
+    floorMaterial,
+    setFloorMaterial,
+    showLTrack,
+    setShowLTrack,
+    lTrackFinish,
+    setLTrackFinish,
+    lTrackFloor,
+    setLTrackFloor,
+    lTrackWalls,
+    setLTrackWalls,
+    lTrackCeiling,
+    setLTrackCeiling,
+    showHangingBunk,
+    setShowHangingBunk,
+    bunkFrameFinish,
+    setBunkFrameFinish,
+    floorVariant,
     plyFinish,
     setPlyFinish,
     wallMaterial,
@@ -258,6 +292,17 @@ export function LeftSidebar() {
               </div>
             </div>
           ))}
+          {layoutPreset === 'lengthwise-twin' && (
+            <SegmentedRow
+              label="Toilet Drawer (Door Sofa)"
+              options={[
+                { id: 'stowed', label: 'Stowed' },
+                { id: 'out', label: 'Slide Out' },
+              ]}
+              value={toiletSlidOut ? 'out' : 'stowed'}
+              onChange={(v) => setToiletSlidOut(v === 'out')}
+            />
+          )}
         </section>
 
         {/* Doors, Roof & Seats */}
@@ -384,6 +429,163 @@ export function LeftSidebar() {
             value={showInsulation ? 'on' : 'off'}
             onChange={(v) => setShowInsulation(v === 'on')}
           />
+
+          <SegmentedRow
+            label="Cargo Floor"
+            options={[
+              { id: 'on', label: 'On' },
+              { id: 'off', label: 'Off' },
+            ]}
+            value={showFloor ? 'on' : 'off'}
+            onChange={(v) => setShowFloor(v === 'on')}
+          />
+          {showFloor && (
+            <div className="space-y-1.5 rounded-lg bg-slate-950/40 p-2 ring-1 ring-slate-800/80">
+              <SegmentedRow
+                label="Subfloor Ply"
+                options={[
+                  { id: '6', label: '6 mm' },
+                  { id: '12', label: '12 mm' },
+                ]}
+                value={String(subfloorThickness)}
+                onChange={(v) => setSubfloorThickness(Number(v) as SubfloorThickness)}
+              />
+              <div className="space-y-1">
+                <div className="text-[11px] text-slate-300">Floor Finish</div>
+                <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-950/60 p-0.5 ring-1 ring-slate-800">
+                  {FLOOR_MATERIAL_ORDER.map((m: FloorMaterial) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setFloorMaterial(m)}
+                      title={FLOOR_MATERIAL_META[m].description}
+                      className={`flex items-center justify-center gap-1 rounded-md py-1 text-[10px] font-medium transition-colors ${
+                        floorMaterial === m
+                          ? 'bg-slate-800 text-sky-300'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/20"
+                        style={{ backgroundColor: FLOOR_MATERIAL_META[m].swatch }}
+                      />
+                      <span>{FLOOR_MATERIAL_META[m].shortLabel}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {(() => {
+                const floorMm = getFloorHeightMm(showFloor, subfloorThickness, floorMaterial);
+                const coverMm = FLOOR_MATERIAL_META[floorMaterial].thicknessMm;
+                const headroomMm = ESPRINTER_L2H2_SPECS[floorVariant].interiorHeight - floorMm;
+                return (
+                  <div className="flex items-center justify-between text-[10px] text-slate-400">
+                    <span>
+                      {subfloorThickness} + {coverMm} ={' '}
+                      <span className="font-medium text-sky-300">{floorMm} mm</span>
+                    </span>
+                    <span>{headroomMm.toLocaleString()} mm clear</span>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+          <SegmentedRow
+            label="L-Track System"
+            options={[
+              { id: 'on', label: 'On' },
+              { id: 'off', label: 'Off' },
+            ]}
+            value={showLTrack ? 'on' : 'off'}
+            onChange={(v) => setShowLTrack(v === 'on')}
+          />
+          {showLTrack && (
+            <div className="space-y-1.5 rounded-lg bg-slate-950/40 p-2 ring-1 ring-slate-800/80">
+              <div className="space-y-1">
+                <div className="text-[11px] text-slate-300">Track Finish</div>
+                <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-950/60 p-0.5 ring-1 ring-slate-800">
+                  {(['aluminium', 'black'] as LTrackFinish[]).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setLTrackFinish(f)}
+                      className={`flex items-center justify-center gap-1.5 rounded-md py-1 text-[10px] font-medium transition-colors ${
+                        lTrackFinish === f
+                          ? 'bg-slate-800 text-sky-300'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/25"
+                        style={{ backgroundColor: LTRACK_FINISH_META[f].color }}
+                      />
+                      <span>{LTRACK_FINISH_META[f].label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {[
+                  { label: 'Floor', active: lTrackFloor, toggle: () => setLTrackFloor(!lTrackFloor) },
+                  { label: 'Walls', active: lTrackWalls, toggle: () => setLTrackWalls(!lTrackWalls) },
+                  {
+                    label: 'Ceiling',
+                    active: lTrackCeiling,
+                    toggle: () => setLTrackCeiling(!lTrackCeiling),
+                  },
+                ].map((z) => (
+                  <button
+                    key={z.label}
+                    type="button"
+                    onClick={z.toggle}
+                    className={`rounded-md py-1 text-[10px] font-medium ring-1 transition-colors ${
+                      z.active
+                        ? 'bg-sky-500/20 text-sky-300 ring-sky-500/40'
+                        : 'bg-slate-900/60 text-slate-500 ring-slate-800 hover:text-slate-300'
+                    }`}
+                  >
+                    {z.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <SegmentedRow
+            label="Hanging Bunk Bed"
+            options={[
+              { id: 'on', label: 'On' },
+              { id: 'off', label: 'Off' },
+            ]}
+            value={showHangingBunk ? 'on' : 'off'}
+            onChange={(v) => setShowHangingBunk(v === 'on')}
+          />
+          {showHangingBunk && (
+            <div className="space-y-1 rounded-lg bg-slate-950/40 p-2 ring-1 ring-slate-800/80">
+              <div className="text-[11px] text-slate-300">Bunk Frame</div>
+              <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-950/60 p-0.5 ring-1 ring-slate-800">
+                {(['black', 'aluminium', 'lime', 'ply'] as BunkFrameFinish[]).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setBunkFrameFinish(f)}
+                    className={`flex items-center justify-center gap-1.5 rounded-md py-1 text-[10px] font-medium transition-colors ${
+                      bunkFrameFinish === f
+                        ? 'bg-slate-800 text-sky-300'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/25"
+                      style={{ backgroundColor: BUNK_FRAME_META[f].color }}
+                    />
+                    <span>{BUNK_FRAME_META[f].label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <SegmentedRow<PlyFinish>
             label="Ply & Sofa Coat"
             options={(['natural', 'clearCoat', 'lightWash'] as PlyFinish[]).map((f) => ({

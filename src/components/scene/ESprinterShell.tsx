@@ -10,22 +10,34 @@ import {
   ShellVisibilityMode,
   useVanStore,
 } from '../../store/useVanStore';
-import { TINTED_GLASS, VanWindow } from './VanWindow';
+import { SIDE_GLASS, TINTED_GLASS, VanWindow } from './VanWindow';
 import { cargoRibZs, computeRoofLayout, RoofEquipment } from './RoofEquipment';
 import {
   CeilingPlyLining,
   DoorPlyCard,
   LiningMaterial,
   PlyFinish,
+  RearDoorInteriorTrim,
   SlidingDoorUpperLining,
+  traceRearDoorWindowPath,
   useMarinePlyTexture,
   WallPlyLining,
 } from './PlyLining';
 import { CabDividerShelf } from './CabDividerShelf';
+import { CargoFloor, getFloorHeightM } from './CargoFloor';
+import { LTrackSystem } from './LTrackSystem';
 
-// Factory stamped cargo openings — pressed lip + bonded glass (aftermarket-style).
+// Factory stamped cargo opening (front) + VanPimps 800×270 universal opening window (rear behind sofa).
+// VanPimps URL: https://www.vanpimps.co.uk/product/universal-conversion-window-opening/
+// Overall glass: 800 × 270 mm, sliding opening cutout: 355 × 151 mm, 82–86% privacy tint.
 const LARGE_STAMP = { z: 0.85, y: 1.32, length: 1.05, height: 0.52 };
-const SMALL_STAMP = { z: 2.75, y: 1.28, length: 0.58, height: 0.42 };
+const SMALL_STAMP = {
+  z: 2.75,
+  y: 1.28,
+  length: 0.8,
+  height: 0.27,
+  slider: { length: 0.355, height: 0.151 },
+};
 
 // Paint & trim palette matching the UK Blue-Grey eSprinter L2H2 reference photos
 const BODY_PAINT = '#5a6d82';
@@ -116,6 +128,7 @@ function CargoSideWindow({
   sideSign,
   color,
   mode,
+  slider,
 }: {
   position: [number, number, number];
   angle: number;
@@ -125,6 +138,7 @@ function CargoSideWindow({
   sideSign: 1 | -1;
   color: string;
   mode: ShellVisibilityMode;
+  slider?: { length: number; height: number };
 }) {
   return (
     <group>
@@ -144,6 +158,7 @@ function CargoSideWindow({
         depth={depth}
         mode={mode}
         glass="tinted"
+        slider={slider}
       />
     </group>
   );
@@ -360,13 +375,59 @@ function createRearDoorHalfGeometry(
   }
   shape.closePath();
 
+  // Punch the contoured VS30 upper rear-window opening right through the door leaf
+  const winHole = new THREE.Path();
+  traceRearDoorWindowPath(winHole, sideSign, halfW, height, taper, thickness, 0);
+  shape.holes.push(winHole);
+
   return new THREE.ExtrudeGeometry(shape, {
     depth: thickness,
     bevelEnabled: true,
     bevelThickness: 0.016,
     bevelSize: 0.01,
     bevelSegments: 3,
+    curveSegments: 14,
   });
+}
+
+/**
+ * Flush-bonded black ceramic frit border + dark privacy-tinted glass pane
+ * matching the contoured VS30 Sprinter rear door window cutout.
+ */
+function createRearDoorWindowGeometries(
+  sideSign: 1 | -1,
+  halfW: number,
+  height: number,
+  taper: number,
+  thickness: number,
+): { fritGeom: THREE.BufferGeometry; glassGeom: THREE.BufferGeometry } {
+  const fritOuter = new THREE.Shape();
+  traceRearDoorWindowPath(fritOuter, sideSign, halfW, height, taper, thickness, -0.022);
+  const fritInner = new THREE.Path();
+  traceRearDoorWindowPath(fritInner, sideSign, halfW, height, taper, thickness, 0.018);
+  fritOuter.holes.push(fritInner);
+
+  const fritDepth = thickness + 0.011;
+  const fritGeom = new THREE.ExtrudeGeometry(fritOuter, {
+    depth: fritDepth,
+    bevelEnabled: true,
+    bevelThickness: 0.002,
+    bevelSize: 0.002,
+    bevelSegments: 2,
+    curveSegments: 14,
+  });
+  fritGeom.translate(0, 0, 0.008);
+
+  const glassShape = new THREE.Shape();
+  traceRearDoorWindowPath(glassShape, sideSign, halfW, height, taper, thickness, 0.016);
+  const glassGeom = new THREE.ExtrudeGeometry(glassShape, {
+    depth: 0.01,
+    bevelEnabled: false,
+    curveSegments: 14,
+  });
+  glassGeom.translate(0, 0, thickness * 0.62);
+
+  return { fritGeom, glassGeom };
 }
 
 function roundedPanelShape(w: number, h: number, r: number) {
@@ -1504,6 +1565,8 @@ interface SideWallProps {
   plyFinish: PlyFinish;
   wallMaterial: LiningMaterial;
   plyTexture: THREE.CanvasTexture;
+  /** Rear-quarter cargo glass. Off on the shower wall so the panel stays closed. */
+  showRearCargoWindow: boolean;
 }
 
 function SideWall({
@@ -1526,6 +1589,7 @@ function SideWall({
   plyFinish,
   wallMaterial,
   plyTexture,
+  showRearCargoWindow,
 }: SideWallProps) {
   const sideSign: 1 | -1 = side === 'right' ? 1 : -1;
   const wallX = sideSign * halfWidth;
@@ -1636,7 +1700,9 @@ function SideWall({
     );
   const stampSpans = [
     [LARGE_STAMP.z - LARGE_STAMP.length / 2 - 0.05, LARGE_STAMP.z + LARGE_STAMP.length / 2 + 0.05],
-    [SMALL_STAMP.z - SMALL_STAMP.length / 2 - 0.05, SMALL_STAMP.z + SMALL_STAMP.length / 2 + 0.05],
+    ...(showRearCargoWindow
+      ? ([[SMALL_STAMP.z - SMALL_STAMP.length / 2 - 0.05, SMALL_STAMP.z + SMALL_STAMP.length / 2 + 0.05]] as [number, number][])
+      : []),
   ] as [number, number][];
 
   const ribGeometries = useMemo(
@@ -1666,7 +1732,7 @@ function SideWall({
           </mesh>
 
           {/* Cargo side glass in stamped openings */}
-          {[LARGE_STAMP, SMALL_STAMP].map((stamp, i) => (
+          {(showRearCargoWindow ? [LARGE_STAMP, SMALL_STAMP] : [LARGE_STAMP]).map((stamp, i) => (
             <CargoSideWindow
               key={i}
               position={[wallX + stampX(stamp.y), stamp.y, stamp.z]}
@@ -1677,6 +1743,7 @@ function SideWall({
               sideSign={sideSign}
               color={BODY_PAINT}
               mode={mode}
+              slider={'slider' in stamp ? stamp.slider : undefined}
             />
           ))}
 
@@ -1749,16 +1816,19 @@ function SideWall({
               </mesh>
 
               {/* Rear-quarter cargo window in stamped opening */}
-              <CargoSideWindow
-                position={[wallX + stampX(SMALL_STAMP.y), SMALL_STAMP.y, SMALL_STAMP.z]}
-                angle={stampAngle(SMALL_STAMP.y, SMALL_STAMP.height)}
-                length={SMALL_STAMP.length}
-                height={SMALL_STAMP.height}
-                depth={thickness}
-                sideSign={sideSign}
-                color={BODY_PAINT}
-                mode={mode}
-              />
+              {showRearCargoWindow && (
+                <CargoSideWindow
+                  position={[wallX + stampX(SMALL_STAMP.y), SMALL_STAMP.y, SMALL_STAMP.z]}
+                  angle={stampAngle(SMALL_STAMP.y, SMALL_STAMP.height)}
+                  length={SMALL_STAMP.length}
+                  height={SMALL_STAMP.height}
+                  depth={thickness}
+                  sideSign={sideSign}
+                  color={BODY_PAINT}
+                  mode={mode}
+                  slider={SMALL_STAMP.slider}
+                />
+              )}
 
               {mode === 'solid' && (
                 <>
@@ -2025,7 +2095,7 @@ function SideWall({
           doorWidth={doorWidth}
           windows={[
             { z: LARGE_STAMP.z, y: 1.26, length: 0.98, height: 0.44 },
-            SMALL_STAMP,
+            ...(showRearCargoWindow ? [SMALL_STAMP] : []),
           ]}
           showPlyLining={showPlyLining}
           showInsulation={showInsulation}
@@ -2063,10 +2133,10 @@ function RearBarnDoors({
   onCycleAngle,
   rearDoorLeftGeom,
   rearDoorRightGeom,
-  rearStampedRecessGeom,
+  rearWinLeft,
+  rearWinRight,
   showWallLining,
-  plyFinish,
-  plyTexture,
+  wallMaterial,
 }: {
   halfW: number;
   roofW: number;
@@ -2078,10 +2148,10 @@ function RearBarnDoors({
   onCycleAngle: () => void;
   rearDoorLeftGeom: THREE.BufferGeometry;
   rearDoorRightGeom: THREE.BufferGeometry;
-  rearStampedRecessGeom: THREE.BufferGeometry;
+  rearWinLeft: { fritGeom: THREE.BufferGeometry; glassGeom: THREE.BufferGeometry };
+  rearWinRight: { fritGeom: THREE.BufferGeometry; glassGeom: THREE.BufferGeometry };
   showWallLining: boolean;
-  plyFinish: PlyFinish;
-  plyTexture: THREE.CanvasTexture;
+  wallMaterial: LiningMaterial;
 }) {
   const leftArmRef = useRef<THREE.Group>(null);
   const leftDoorPivotRef = useRef<THREE.Group>(null);
@@ -2151,17 +2221,19 @@ function RearBarnDoors({
           {
             sign: -1 as const,
             geom: rearDoorLeftGeom,
+            winGeom: rearWinLeft,
             armRef: leftArmRef,
             doorPivotRef: leftDoorPivotRef,
           },
           {
             sign: 1 as const,
             geom: rearDoorRightGeom,
+            winGeom: rearWinRight,
             armRef: rightArmRef,
             doorPivotRef: rightDoorPivotRef,
           },
         ] as const
-      ).map(({ sign, geom, armRef, doorPivotRef }) => {
+      ).map(({ sign, geom, winGeom, armRef, doorPivotRef }) => {
         const x1 = sign * pin1AbsX;
         const x2 = sign * pin2AbsX;
         const relX = x2 - x1; // -sign * linkDx
@@ -2259,8 +2331,8 @@ function RearBarnDoors({
                   {/* Door-mounted hinge straps bolted to outer door face, meeting Pin 2 */}
                   {HingeHeights.map((hy, hi) => {
                     const doorOuterX = halfW + wallT - wallInwardAt(hy, height, taper);
-                    const strapInboardX = doorOuterX - 0.145;
-                    const strapW = Math.max(0.085, pin2AbsX - strapInboardX);
+                    const strapInboardX = doorOuterX - 0.112;
+                    const strapW = Math.max(0.068, pin2AbsX - strapInboardX);
                     const strapCenterX = pin2AbsX - strapW / 2;
                     return (
                       <group
@@ -2280,7 +2352,7 @@ function RearBarnDoors({
                           <meshStandardMaterial {...hingeMetal} roughness={0.46} metalness={0.42} />
                         </mesh>
                         {mode === 'solid' &&
-                          [-0.022, 0.016].map((bx, bi) => (
+                          [-0.018, 0.014].map((bx, bi) => (
                             <mesh
                               key={bi}
                               position={[sign * bx, 0, 0.009]}
@@ -2294,20 +2366,34 @@ function RearBarnDoors({
                     );
                   })}
 
+                  {/* Bonded rear privacy window: black ceramic frit surround + dark tinted glass */}
+                  <mesh geometry={winGeom.fritGeom}>
+                    <meshStandardMaterial
+                      color="#0b0f14"
+                      roughness={0.48}
+                      transparent={mode === 'xray'}
+                      opacity={mode === 'xray' ? 0.35 : 1}
+                      depthWrite={mode !== 'xray'}
+                    />
+                  </mesh>
+                  <mesh geometry={winGeom.glassGeom} renderOrder={2}>
+                    {mode === 'xray' ? (
+                      <meshStandardMaterial
+                        {...SIDE_GLASS}
+                        color="#7dd3fc"
+                        opacity={0.18}
+                        metalness={0.1}
+                      />
+                    ) : (
+                      <meshStandardMaterial {...SIDE_GLASS} />
+                    )}
+                  </mesh>
+
                   {mode === 'solid' && (
                     <>
-                      {/* Rounded stamped panel-van window-blank recess (Photo #3) */}
+                      {/* Round black magnetic 270° retainer buffer puck below outer window corner */}
                       <mesh
-                        geometry={rearStampedRecessGeom}
-                        position={[sign * (roofW * 0.24), 1.38, wallT + 0.015]}
-                      >
-                        <meshStandardMaterial color="#4e6074" roughness={0.42} metalness={0.22} />
-                        <Edges color="#3b4b5c" threshold={18} />
-                      </mesh>
-
-                      {/* Round black magnetic 270° retainer buffer puck on upper door skin */}
-                      <mesh
-                        position={[sign * (roofW * 0.38), 1.06, wallT + 0.02]}
+                        position={[sign * (roofW * 0.44), 0.92, wallT + 0.02]}
                         rotation={[Math.PI / 2, 0, 0]}
                       >
                         <cylinderGeometry args={[0.022, 0.025, 0.016, 16]} />
@@ -2378,9 +2464,9 @@ function RearBarnDoors({
                             </mesh>
                           </group>
 
-                          {/* Interior rear-door release lever on inside face */}
-                          <mesh position={[0.14, 0.72, -0.028]}>
-                            <boxGeometry args={[0.1, 0.028, 0.02]} />
+                          {/* Interior rear-door release lever on upholstered waist rail between lower ply & window */}
+                          <mesh position={[0.13, 0.91, -0.036]}>
+                            <boxGeometry args={[0.1, 0.028, 0.016]} />
                             <meshStandardMaterial color="#111827" roughness={0.45} />
                           </mesh>
                         </>
@@ -2388,28 +2474,17 @@ function RearBarnDoors({
                     </>
                   )}
 
-                  {/* Removable 6 mm inner cards (lower + upper) swinging with each rear door */}
+                  {/* Upholstered upper window surround + upholstered rounded recessed lower insert */}
                   {showWallLining && (
-                    <>
-                      <DoorPlyCard
-                        width={roofW * 0.42}
-                        height={0.78}
-                        position={[sign * (roofW * 0.23), 0.46, -0.022]}
-                        rotation={[0, Math.PI, 0]}
-                        finish={plyFinish}
-                        mode={mode}
-                        texture={plyTexture}
-                      />
-                      <DoorPlyCard
-                        width={roofW * 0.39}
-                        height={0.68}
-                        position={[sign * (roofW * 0.23), 1.32, -0.022]}
-                        rotation={[0, Math.PI, 0]}
-                        finish={plyFinish}
-                        mode={mode}
-                        texture={plyTexture}
-                      />
-                    </>
+                    <RearDoorInteriorTrim
+                      sideSign={sign}
+                      halfW={halfW}
+                      height={height}
+                      taper={taper}
+                      wallT={wallT}
+                      wallMaterial={wallMaterial}
+                      mode={mode}
+                    />
                   )}
                 </group>
               </group>
@@ -2470,6 +2545,14 @@ export function ESprinterShell() {
     showWallLining,
     showCeilingLining,
     showInsulation,
+    showFloor,
+    subfloorThickness,
+    floorMaterial,
+    showLTrack,
+    lTrackFinish,
+    lTrackFloor,
+    lTrackWalls,
+    lTrackCeiling,
     plyFinish,
     wallMaterial,
     ceilingMaterial,
@@ -2526,11 +2609,13 @@ export function ESprinterShell() {
     () => createRearDoorHalfGeometry(1, halfW, H, taper, crownH, wallT),
     [halfW, H, taper, crownH, wallT],
   );
-  const rearStampedRecessGeom = useMemo(
-    () => new THREE.ExtrudeGeometry(roundedPanelShape(roofW * 0.39, 0.68, 0.1), {
-      depth: 0.008, bevelEnabled: false, curveSegments: 6,
-    }),
-    [roofW],
+  const rearWinLeft = useMemo(
+    () => createRearDoorWindowGeometries(-1, halfW, H, taper, wallT),
+    [halfW, H, taper, wallT],
+  );
+  const rearWinRight = useMemo(
+    () => createRearDoorWindowGeometries(1, halfW, H, taper, wallT),
+    [halfW, H, taper, wallT],
   );
   const bulkheadGeom = useMemo(
     () => createBulkheadGeometry(halfW, H, taper),
@@ -2586,6 +2671,44 @@ export function ESprinterShell() {
         <planeGeometry args={[W, L]} />
         <meshStandardMaterial color="#3c4654" roughness={0.9} metalness={0.05} />
       </mesh>
+
+      {/* Camper conversion floor build-up (plywood subfloor + finish cover) */}
+      <CargoFloor
+        width={W}
+        length={L}
+        archDepth={archDepth}
+        archLen={archLen}
+        archZ={archZ}
+        showFloor={showFloor}
+        subfloorThickness={subfloorThickness}
+        floorMaterial={floorMaterial}
+      />
+
+      {/* Modular Airline / L-Track System (floor, walls & ceiling) */}
+      {showLTrack && (
+        <LTrackSystem
+          width={W}
+          length={L}
+          height={H}
+          roofWidth={roofW}
+          crownH={crownH}
+          taper={taper}
+          floorY={getFloorHeightM(showFloor, subfloorThickness, floorMaterial)}
+          showWallLining={showWallLining}
+          showCeilingLining={showCeilingLining}
+          slidingDoorSide={slidingDoorSide}
+          doorStart={doorStart}
+          doorWidth={doorW}
+          windows={[
+            { z: LARGE_STAMP.z, y: 1.26, length: 0.98, height: 0.44 },
+            SMALL_STAMP,
+          ]}
+          finish={lTrackFinish}
+          showFloor={lTrackFloor}
+          showWalls={lTrackWalls}
+          showCeiling={lTrackCeiling}
+        />
+      )}
 
       {/* eSprinter Underbody EV Battery Pack Housing */}
       <mesh position={[0, -0.15, L * 0.42]} castShadow>
@@ -2643,6 +2766,7 @@ export function ESprinterShell() {
         plyFinish={plyFinish}
         wallMaterial={wallMaterial}
         plyTexture={plyTexture}
+        showRearCargoWindow={false}
       />
 
       {/* RIGHT SIDE WALL */}
@@ -2666,6 +2790,7 @@ export function ESprinterShell() {
         plyFinish={plyFinish}
         wallMaterial={wallMaterial}
         plyTexture={plyTexture}
+        showRearCargoWindow={true}
       />
 
       {/* ARCHED H2 HIGH ROOF */}
@@ -2814,10 +2939,10 @@ export function ESprinterShell() {
             onCycleAngle={() => setRearDoorAngle(NEXT_REAR_DOOR_ANGLE[rearDoorAngle])}
             rearDoorLeftGeom={rearDoorLeftGeom}
             rearDoorRightGeom={rearDoorRightGeom}
-            rearStampedRecessGeom={rearStampedRecessGeom}
+            rearWinLeft={rearWinLeft}
+            rearWinRight={rearWinRight}
             showWallLining={showWallLining}
-            plyFinish={plyFinish}
-            plyTexture={plyTexture}
+            wallMaterial={wallMaterial}
           />
         )}
 
@@ -2825,7 +2950,7 @@ export function ESprinterShell() {
         {([-1, 1] as const).map((sign) => {
           const wallMode = sign < 0 ? shell.leftWall : shell.rightWall;
           if (wallMode !== 'solid') return null;
-          const my = 1.06;
+          const my = 0.92;
           const mx = sign * (halfW + wallT - wallInwardAt(my, H, taper) + 0.008);
           return (
             <mesh

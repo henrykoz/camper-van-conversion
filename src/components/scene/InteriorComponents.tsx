@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Edges, RoundedBox } from '@react-three/drei';
-import { ThreeEvent } from '@react-three/fiber';
+import { ThreeEvent, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CamperComponent } from '../../data/starterComponents';
 import { ESPRINTER_L2H2_SPECS, mm, wallInwardAt } from '../../data/vanSpecs';
@@ -14,14 +14,220 @@ import {
   useUpholsteryTexture,
   WORKTOP_FINISH_META,
 } from './PlyLining';
+import { getFloorHeightM } from './CargoFloor';
+import { HangingBunk } from './HangingBunk';
 
 interface ItemProps {
   item: CamperComponent;
   selected: boolean;
   hovered: boolean;
+  floorY: number;
   plyTexture: THREE.CanvasTexture;
   onSelect: (e: ThreeEvent<MouseEvent>) => void;
   onHover: (hovered: boolean) => void;
+}
+
+/** Rounded L-rail: straight runs on the kitchen and rear openings, with a curved corner. */
+function WetRoomRoundedRail({
+  kitchenX,
+  rearDoorZ,
+  kitchenOpenZ0,
+  kitchenOpenZ1,
+  rearOpenX0,
+  rearOpenX1,
+  rodY,
+  inwardSign,
+}: {
+  kitchenX: number;
+  rearDoorZ: number;
+  kitchenOpenZ0: number;
+  kitchenOpenZ1: number;
+  rearOpenX0: number;
+  rearOpenX1: number;
+  rodY: number;
+  inwardSign: 1 | -1;
+}) {
+  const geom = useMemo(() => {
+    const inset = 0.018;
+    const bend = 0.08;
+    const xRail = kitchenX - inwardSign * inset;
+    const zRail = rearDoorZ - inset;
+    const zBend0 = Math.min(kitchenOpenZ1, rearDoorZ) - bend;
+    const xBend1 = kitchenX - inwardSign * bend;
+    const pts: THREE.Vector3[] = [
+      new THREE.Vector3(xRail, rodY, kitchenOpenZ0 + 0.015),
+      new THREE.Vector3(xRail, rodY, zBend0),
+    ];
+    for (let i = 1; i <= 10; i++) {
+      const t = (i / 10) * (Math.PI / 2);
+      pts.push(
+        new THREE.Vector3(
+          kitchenX - inwardSign * (inset + bend * (1 - Math.cos(t))),
+          rodY,
+          rearDoorZ - bend + bend * Math.sin(t) - inset * Math.sin(t),
+        ),
+      );
+    }
+    pts.push(new THREE.Vector3(rearOpenX0 + inwardSign * 0.015, rodY, zRail));
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.15);
+    return new THREE.TubeGeometry(curve, 64, 0.01, 12, false);
+  }, [
+    kitchenX,
+    rearDoorZ,
+    kitchenOpenZ0,
+    kitchenOpenZ1,
+    rearOpenX0,
+    rearOpenX1,
+    rodY,
+    inwardSign,
+  ]);
+
+  return (
+    <mesh geometry={geom} castShadow>
+      <meshStandardMaterial color="#94a3b8" metalness={0.85} roughness={0.25} />
+    </mesh>
+  );
+}
+
+function extrudeWetRoomProfile(shape: THREE.Shape, zCenter: number, thickness: number) {
+  const geom = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
+  geom.translate(0, 0, zCenter - thickness / 2);
+  geom.computeVertexNormals();
+  return geom;
+}
+
+/** Rear-door lip whose van-wall edge follows the Sprinter tumblehome. */
+function WetRoomRearLip({
+  y0,
+  y1,
+  floorOuterX,
+  lip,
+  cy,
+  ceilingH,
+  wallTaper,
+  inwardSign,
+  z,
+  thickness,
+  material,
+  edgeColor,
+}: {
+  y0: number;
+  y1: number;
+  floorOuterX: number;
+  lip: number;
+  cy: number;
+  ceilingH: number;
+  wallTaper: number;
+  inwardSign: 1 | -1;
+  z: number;
+  thickness: number;
+  material: { color: string; roughness: number; emissive: string; emissiveIntensity: number };
+  edgeColor: string;
+}) {
+  const geom = useMemo(() => {
+    const steps = 18;
+    const outerX = (y: number) =>
+      floorOuterX + inwardSign * wallInwardAt(Math.max(0, cy + y), ceilingH, wallTaper);
+    const innerX = (y: number) => outerX(y) + inwardSign * lip;
+    const shape = new THREE.Shape();
+    shape.moveTo(outerX(y0), y0);
+    for (let i = 1; i <= steps; i++) {
+      const y = y0 + ((y1 - y0) * i) / steps;
+      shape.lineTo(outerX(y), y);
+    }
+    shape.lineTo(innerX(y1), y1);
+    for (let i = steps - 1; i >= 0; i--) {
+      const y = y0 + ((y1 - y0) * i) / steps;
+      shape.lineTo(innerX(y), y);
+    }
+    shape.closePath();
+    return extrudeWetRoomProfile(shape, z, thickness);
+  }, [y0, y1, floorOuterX, lip, cy, ceilingH, wallTaper, inwardSign, z, thickness]);
+
+  return (
+    <mesh geometry={geom} castShadow receiveShadow>
+      <meshStandardMaterial {...material} />
+      <Edges color={edgeColor} threshold={20} />
+    </mesh>
+  );
+}
+
+/** Rear top band: van end follows the wall taper, top follows the ceiling camber. */
+function WetRoomRearTopBand({
+  kitchenX,
+  floorOuterX,
+  lip,
+  band,
+  cy,
+  cx,
+  ceilingH,
+  wallTaper,
+  inwardSign,
+  ceilingLocalAt,
+  z,
+  thickness,
+  material,
+  edgeColor,
+}: {
+  kitchenX: number;
+  floorOuterX: number;
+  lip: number;
+  band: number;
+  cy: number;
+  cx: number;
+  ceilingH: number;
+  wallTaper: number;
+  inwardSign: 1 | -1;
+  ceilingLocalAt: (localX: number) => number;
+  z: number;
+  thickness: number;
+  material: { color: string; roughness: number; emissive: string; emissiveIntensity: number };
+  edgeColor: string;
+}) {
+  const geom = useMemo(() => {
+    const innerX = (y: number) =>
+      floorOuterX +
+      inwardSign * (lip + wallInwardAt(Math.max(0, cy + y), ceilingH, wallTaper));
+    let leftTop = ceilingLocalAt(innerX(ceilingLocalAt(floorOuterX + inwardSign * lip)));
+    for (let i = 0; i < 4; i++) leftTop = ceilingLocalAt(innerX(leftTop));
+    const leftBot = leftTop - band;
+    const rightTop = ceilingLocalAt(kitchenX);
+    const rightBot = rightTop - band;
+    const steps = 14;
+    const shape = new THREE.Shape();
+    shape.moveTo(innerX(leftBot), leftBot);
+    shape.lineTo(kitchenX, rightBot);
+    shape.lineTo(kitchenX, rightTop);
+    for (let i = 1; i <= steps; i++) {
+      const x = kitchenX + ((innerX(leftTop) - kitchenX) * i) / steps;
+      shape.lineTo(x, ceilingLocalAt(x));
+    }
+    for (let i = steps - 1; i >= 0; i--) {
+      const y = leftBot + ((leftTop - leftBot) * i) / steps;
+      shape.lineTo(innerX(y), y);
+    }
+    shape.closePath();
+    return extrudeWetRoomProfile(shape, z, thickness);
+  }, [
+    kitchenX,
+    floorOuterX,
+    lip,
+    band,
+    cy,
+    ceilingH,
+    wallTaper,
+    inwardSign,
+    ceilingLocalAt,
+    z,
+    thickness,
+  ]);
+
+  return (
+    <mesh geometry={geom} castShadow receiveShadow>
+      <meshStandardMaterial {...material} />
+      <Edges color={edgeColor} threshold={20} />
+    </mesh>
+  );
 }
 
 /** Local Y = 0 is the oak surface; the controls face the aisle (+Z). */
@@ -268,7 +474,258 @@ function createTaperedCabinetGeometry(
   return geom;
 }
 
-function ComponentMesh({ item, selected, hovered, plyTexture, onSelect, onHover }: ItemProps) {
+/**
+ * Authentic 1:1 3D model of the BOXIO Urine Diverting Toilet (400 × 300 × 280 mm Eurobox).
+ * When `isSlideOutDrawer` is true (Long Twin layout), renders inside a flush marine-ply drawer
+ * with heavy-duty stainless telescopic runners that smoothly glide 475 mm forward out of the
+ * sliding-door-side sofa into the internal front cargo bay, automatically hinging the lid open.
+ */
+function BoxioToiletUnit({
+  w,
+  h,
+  d,
+  isSlideOutDrawer,
+  slidOut,
+  xray,
+  benchPlyMat,
+  edgeColor,
+  emissive,
+  emissiveIntensity,
+}: {
+  w: number;
+  h: number;
+  d: number;
+  isSlideOutDrawer: boolean;
+  slidOut: boolean;
+  xray: boolean;
+  benchPlyMat: Record<string, unknown>;
+  edgeColor: string;
+  emissive: string;
+  emissiveIntensity: number;
+}) {
+  const slideGroupRef = useRef<THREE.Group>(null);
+  const midRunnerRef = useRef<THREE.Group>(null);
+  const lidPivotRef = useRef<THREE.Group>(null);
+  const progressRef = useRef(isSlideOutDrawer && slidOut ? 1 : 0);
+
+  const SLIDE_TRAVEL = 0.475; // 475 mm forward (-Z) into the internal front cargo space
+  const lidH = 0.018;
+  const bodyH = h - lidH;
+
+  useFrame((_, delta) => {
+    const target = isSlideOutDrawer && slidOut ? 1 : 0;
+    progressRef.current = THREE.MathUtils.damp(
+      progressRef.current,
+      target,
+      6.5,
+      Math.min(delta, 0.05),
+    );
+    const p = progressRef.current;
+
+    if (slideGroupRef.current) {
+      slideGroupRef.current.position.z = isSlideOutDrawer ? -p * SLIDE_TRAVEL : 0;
+    }
+    if (midRunnerRef.current) {
+      midRunnerRef.current.position.z = isSlideOutDrawer ? -p * SLIDE_TRAVEL * 0.5 : 0;
+    }
+    if (lidPivotRef.current) {
+      // Hinge the Eurobox lid smoothly open (up to 94°) once the box clears the sofa cushion overhang
+      const lidOpen = isSlideOutDrawer
+        ? THREE.MathUtils.smoothstep(p, 0.88, 1.0)
+        : 0;
+      lidPivotRef.current.rotation.x = lidOpen * ((94 * Math.PI) / 180);
+    }
+  });
+
+  const xrayProps = xray ? { transparent: true, opacity: 0.22, depthWrite: false } : {};
+  const boxBlack = {
+    color: '#1c2128',
+    roughness: 0.65,
+    metalness: 0.08,
+    emissive,
+    emissiveIntensity,
+    ...xrayProps,
+  };
+  const rimDark = {
+    color: '#12161c',
+    roughness: 0.58,
+    metalness: 0.1,
+    emissive,
+    emissiveIntensity,
+    ...xrayProps,
+  };
+  const insertLight = {
+    color: '#e2e8f0',
+    roughness: 0.35,
+    metalness: 0.05,
+    ...xrayProps,
+  };
+  const runnerSteel = {
+    color: '#cbd5e1',
+    roughness: 0.28,
+    metalness: 0.82,
+    ...xrayProps,
+  };
+
+  return (
+    <group name="boxio-urine-diverting-toilet">
+      {/* Fixed outer telescopic stainless steel runner channels inside Bench B */}
+      {isSlideOutDrawer &&
+        ([-1, 1] as const).map((s) => (
+          <mesh key={`outer-rail-${s}`} position={[s * (w / 2 + 0.014), -h / 2 + 0.016, 0.01]}>
+            <boxGeometry args={[0.008, 0.036, d + 0.02]} />
+            <meshStandardMaterial {...runnerSteel} color="#64748b" />
+          </mesh>
+        ))}
+
+      {/* Intermediate telescopic runner stage (travels 50% of stroke) */}
+      {isSlideOutDrawer && (
+        <group ref={midRunnerRef}>
+          {([-1, 1] as const).map((s) => (
+            <mesh key={`mid-rail-${s}`} position={[s * (w / 2 + 0.01), -h / 2 + 0.016, 0]}>
+              <boxGeometry args={[0.006, 0.028, d]} />
+              <meshStandardMaterial {...runnerSteel} color="#94a3b8" />
+            </mesh>
+          ))}
+        </group>
+      )}
+
+      {/* Full-extension pull-out drawer tray + BOXIO toilet */}
+      <group ref={slideGroupRef}>
+        {isSlideOutDrawer && (
+          <group name="boxio-slide-tray">
+            {/* Inner runner bars */}
+            {([-1, 1] as const).map((s) => (
+              <mesh key={`inner-rail-${s}`} position={[s * (w / 2 + 0.006), -h / 2 + 0.016, -0.005]}>
+                <boxGeometry args={[0.006, 0.02, d]} />
+                <meshStandardMaterial {...runnerSteel} />
+              </mesh>
+            ))}
+            {/* 12 mm marine-ply slide-out base tray */}
+            <mesh position={[0, -h / 2 - 0.004, 0]} castShadow={!xray} receiveShadow={!xray}>
+              <boxGeometry args={[w + 0.018, 0.012, d + 0.02]} />
+              <meshStandardMaterial {...benchPlyMat} />
+              <Edges color={xray ? '#38bdf8' : edgeColor} threshold={20} />
+            </mesh>
+            {/* Low rear retaining lip on tray */}
+            <mesh position={[0, -h / 2 + 0.018, d / 2 + 0.006]}>
+              <boxGeometry args={[w + 0.018, 0.032, 0.012]} />
+              <meshStandardMaterial {...benchPlyMat} />
+            </mesh>
+            {/* Flush 18 mm marine-ply drawer front door closing Bench B's front cubby */}
+            <mesh
+              position={[0, -h / 2 + 0.151, -d / 2 - 0.018]}
+              castShadow={!xray}
+              receiveShadow={!xray}
+            >
+              <boxGeometry args={[0.334, 0.318, 0.018]} />
+              <meshStandardMaterial {...benchPlyMat} />
+              <Edges color={xray ? '#38bdf8' : edgeColor} threshold={20} />
+            </mesh>
+            {/* Recessed brushed-aluminium push-latch pull handle on drawer front */}
+            <mesh position={[0, -h / 2 + 0.255, -d / 2 - 0.028]}>
+              <boxGeometry args={[0.096, 0.024, 0.006]} />
+              <meshStandardMaterial {...runnerSteel} />
+            </mesh>
+            <mesh position={[0, -h / 2 + 0.255, -d / 2 - 0.031]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.007, 0.007, 0.006, 14]} />
+              <meshStandardMaterial color="#334155" metalness={0.7} roughness={0.3} {...xrayProps} />
+            </mesh>
+          </group>
+        )}
+
+        {/* Main recycled-PP Eurobox body (300 × 400 × 262 mm) */}
+        <RoundedBox
+          position={[0, -lidH / 2, 0]}
+          args={[w - 0.008, bodyH, d - 0.008]}
+          radius={0.012}
+          smoothness={3}
+          castShadow={!xray}
+          receiveShadow={!xray}
+        >
+          <meshStandardMaterial {...boxBlack} />
+        </RoundedBox>
+
+        {/* Eurobox upper & lower reinforced stacking collars */}
+        <mesh position={[0, bodyH / 2 - lidH / 2 - 0.016, 0]}>
+          <boxGeometry args={[w, 0.028, d]} />
+          <meshStandardMaterial {...rimDark} />
+          <Edges color={xray ? '#38bdf8' : edgeColor} threshold={25} />
+        </mesh>
+        <mesh position={[0, -h / 2 + 0.012, 0]}>
+          <boxGeometry args={[w, 0.024, d]} />
+          <meshStandardMaterial {...rimDark} />
+        </mesh>
+
+        {/* 4 vertical Eurobox corner reinforcing ribs */}
+        {([-1, 1] as const).map((sx) =>
+          ([-1, 1] as const).map((sz) => (
+            <mesh
+              key={`rib-${sx}-${sz}`}
+              position={[sx * (w / 2 - 0.014), -lidH / 2, sz * (d / 2 - 0.014)]}
+            >
+              <boxGeometry args={[0.024, bodyH - 0.02, 0.024]} />
+              <meshStandardMaterial {...rimDark} />
+            </mesh>
+          )),
+        )}
+
+        {/* Recessed Eurobox hand-grip slots on front & rear 300 mm faces */}
+        {([-1, 1] as const).map((sz) => (
+          <mesh key={`grip-${sz}`} position={[0, bodyH * 0.22 - lidH / 2, sz * (d / 2 - 0.002)]}>
+            <boxGeometry args={[0.11, 0.026, 0.008]} />
+            <meshStandardMaterial color="#0b0e13" roughness={0.8} {...xrayProps} />
+          </mesh>
+        ))}
+
+        {/* Mint-teal BOXIO front brand badge */}
+        <mesh position={[0, 0.01, -d / 2 - 0.001]}>
+          <boxGeometry args={[0.078, 0.024, 0.003]} />
+          <meshStandardMaterial color="#2dd4bf" roughness={0.35} {...xrayProps} />
+        </mesh>
+
+        {/* Interior contoured urine-diverting hygiene seat & dual-zone bowl (visible when lid opens) */}
+        <group position={[0, h / 2 - lidH - 0.004, 0]}>
+          {/* Light-grey separator deck */}
+          <RoundedBox args={[w - 0.022, 0.016, d - 0.022]} radius={0.008} smoothness={2}>
+            <meshStandardMaterial {...insertLight} />
+          </RoundedBox>
+          {/* Dark recessed solids & urine bowl interior */}
+          <mesh position={[0, 0.006, 0.01]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.82, 1.08, 1]}>
+            <circleGeometry args={[0.105, 24]} />
+            <meshStandardMaterial color="#0f1318" roughness={0.75} {...xrayProps} />
+          </mesh>
+          {/* Separating divider ridge between front urine funnel (-Z) & rear solids drop (+Z) */}
+          <mesh position={[0, 0.007, -0.028]}>
+            <boxGeometry args={[0.15, 0.008, 0.018]} />
+            <meshStandardMaterial {...insertLight} />
+          </mesh>
+          {/* Ergonomic contoured oval toilet seat ring */}
+          <mesh position={[0, 0.012, 0.01]} rotation={[Math.PI / 2, 0, 0]} scale={[0.84, 1.1, 0.55]}>
+            <torusGeometry args={[0.112, 0.022, 12, 28]} />
+            <meshStandardMaterial color="#f8fafc" roughness={0.28} {...xrayProps} />
+          </mesh>
+        </group>
+
+        {/* Removable / rear-hinged black Eurobox lid (pivots open smoothly when slid out) */}
+        <group ref={lidPivotRef} position={[0, h / 2 - lidH, d / 2 - 0.006]}>
+          <RoundedBox
+            position={[0, lidH / 2, -(d / 2 - 0.006)]}
+            args={[w + 0.004, lidH, d + 0.004]}
+            radius={0.006}
+            smoothness={2}
+            castShadow={!xray}
+            receiveShadow={!xray}
+          >
+            <meshStandardMaterial {...rimDark} color="#171c23" />
+          </RoundedBox>
+        </group>
+      </group>
+    </group>
+  );
+}
+
+function ComponentMesh({ item, selected, hovered, floorY, plyTexture, onSelect, onHover }: ItemProps) {
   const w = mm(item.dimensions.width);
   const d = mm(item.dimensions.depth);
   const h = mm(item.dimensions.height);
@@ -280,6 +737,7 @@ function ComponentMesh({ item, selected, hovered, plyTexture, onSelect, onHover 
   // Direction facing the central aisle (+1 when item is on left -X, -1 when on right +X)
   const inwardSign = cx < 0 ? 1 : -1;
   const bedExpanded = useVanStore((s) => s.bedExpanded);
+  const toiletSlidOut = useVanStore((s) => s.toiletSlidOut);
   const layoutPreset = useVanStore((s) => s.layoutPreset);
   const driveSide = useVanStore((s) => s.driveSide);
   const plyFinish = useVanStore((s) => s.plyFinish);
@@ -299,8 +757,7 @@ function ComponentMesh({ item, selected, hovered, plyTexture, onSelect, onHover 
     layoutPreset === 'front-lounge' &&
     (item.visualType === 'galley' ||
       item.visualType === 'storagePod' ||
-      item.visualType === 'fridgeUnit' ||
-      item.visualType === 'wetRoom');
+      item.visualType === 'fridgeUnit');
   const arch = ESPRINTER_L2H2_SPECS.FWD_LOW.wheelArch;
   // The shell bevel adds 20 mm to both the height and inward depth of the arch.
   const plinthHeight = rearPod ? mm(arch.height + 30) : 0;
@@ -878,22 +1335,67 @@ function ComponentMesh({ item, selected, hovered, plyTexture, onSelect, onHover 
       )}
 
       {item.visualType === 'wetRoom' && (() => {
-        const trayH = Math.max(plinthHeight, 0.05);
+        const trayH = 0.08;
         const trayY = -h / 2 + trayH / 2;
-        const rodY = h / 2 - 0.08;
-        const curtainH = h - trayH - 0.16;
+        const wallT = 0.04;
+        const lip = 0.09 + 0.1;
+        const topBand = 0.11;
+        // Match the lined ceiling underside (ply group at H+20 mm, 34 mm drop, 6 mm ply, 35 mm crown).
+        const ceilingH = mm(specs.interiorHeight);
+        const panelHalf = (mm(specs.roofWidth) - 0.02) / 2;
+        const ceilingUndersideAt = (worldX: number) => {
+          const u = Math.max(-1, Math.min(1, worldX / panelHalf));
+          const archY = 0.035 * (1 - 0.35 * u * u);
+          return ceilingH + 0.02 + archY - 0.034 - 0.006;
+        };
+        const kitchenX = inwardSign * (w / 2 - 0.02);
+        const wallX = -inwardSign * (w / 2 - 0.015);
+        const framedTop =
+          Math.min(ceilingUndersideAt(cx + wallX), ceilingUndersideAt(cx + kitchenX)) -
+          cy -
+          floorY -
+          0.001;
+        const framedBottom = -h / 2;
+        const wallH = framedTop - framedBottom;
+        const framedY = (framedTop + framedBottom) / 2;
+        const topBandY = framedTop - topBand / 2;
+        const rodY = framedTop - topBand - 0.05;
+        const curtainH = rodY - (-h / 2 + trayH) - 0.02;
         const curtainTop = -h / 2 + trayH + curtainH / 2;
         /*
           Face map (left-rear cubicle, local space):
             −X / −inward  = van outer wall     → SOLID
             −Z            = toward L-sofa/cab  → SOLID
-            +X / +inward  = toward kitchen     → OPEN + curtain
-            +Z            = toward rear doors  → OPEN + curtain
+            +X / +inward  = toward kitchen     → framed wall, L-corner cutout
+            +Z            = toward rear doors  → framed wall, L-corner cutout
+          The L opening wraps the kitchen × rear-door corner with no corner lip or post.
         */
-        const kitchenX = inwardSign * (w / 2 - 0.02);
-        const wallX = -inwardSign * (w / 2 - 0.015);
         const sofaZ = -d / 2 + 0.015;
         const rearDoorZ = d / 2 - 0.02;
+        const kitchenLipZ = sofaZ + lip / 2 + 0.01;
+        const kitchenOpenZ0 = sofaZ + lip + 0.01;
+        const kitchenOpenZ1 = rearDoorZ;
+        const kitchenOpenLen = Math.max(0.08, kitchenOpenZ1 - kitchenOpenZ0);
+        const kitchenOpenZ = (kitchenOpenZ0 + kitchenOpenZ1) / 2;
+        const rearFloorOuterX = wallX + inwardSign * 0.01;
+        const rearInnerXAt = (localY: number) =>
+          rearFloorOuterX +
+          inwardSign * (lip + wallInwardAt(Math.max(0, cy + floorY + localY), ceilingH, wallTaper));
+        const ceilingLocalAt = (localX: number) =>
+          ceilingUndersideAt(cx + localX) - cy - floorY - 0.001;
+        let rearLipTop = ceilingLocalAt(
+          rearFloorOuterX + wallInwardAt(ceilingH, ceilingH, wallTaper) * inwardSign,
+        );
+        for (let i = 0; i < 4; i++) {
+          rearLipTop = ceilingLocalAt(
+            rearFloorOuterX +
+              inwardSign * wallInwardAt(Math.max(0, cy + rearLipTop), ceilingH, wallTaper),
+          );
+        }
+        const rearOpenX0 = rearInnerXAt(rodY);
+        const rearOpenX1 = kitchenX;
+        const rearCurtainX0 = rearInnerXAt(curtainTop);
+        const rearCurtainLen = Math.max(0.08, Math.abs(kitchenX - rearCurtainX0));
         const chrome = { color: '#94a3b8', metalness: 0.85, roughness: 0.25 };
         const fabric = {
           color: '#94a3b8',
@@ -909,11 +1411,11 @@ function ComponentMesh({ item, selected, hovered, plyTexture, onSelect, onHover 
           emissiveIntensity,
         };
         return (
-          <group name="wet-room-kitchen-rear-open">
+          <group name="wet-room-corner-opening">
             <RoundedBox
               position={[0, trayY, 0]}
               args={[w - 0.04, trayH, d - 0.04]}
-              radius={0.06}
+              radius={0.02}
               smoothness={4}
               castShadow
               receiveShadow
@@ -934,71 +1436,94 @@ function ComponentMesh({ item, selected, hovered, plyTexture, onSelect, onHover 
               <Edges color={edgeColor} threshold={20} />
             </mesh>
 
-            {/* Curtain rail — kitchen face (along Z) + rear-door face (along X) */}
-            <mesh position={[kitchenX, rodY, 0.04]} rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[0.01, 0.01, d - 0.12, 10]} />
-              <meshStandardMaterial {...chrome} />
+            {/* Kitchen-face wall: sofa-side lip + top band, open through the rear corner */}
+            <mesh position={[kitchenX, framedY, kitchenLipZ]} castShadow receiveShadow>
+              <boxGeometry args={[wallT, wallH, lip]} />
+              <meshStandardMaterial {...wallMat} />
+              <Edges color={edgeColor} threshold={20} />
             </mesh>
-            <mesh position={[0.04 * inwardSign, rodY, rearDoorZ]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.01, 0.01, w - 0.12, 10]} />
-              <meshStandardMaterial {...chrome} />
-            </mesh>
-            {/* Corner post at kitchen × rear-door open corner */}
-            <mesh
-              position={[
-                kitchenX,
-                (rodY + trayY + trayH / 2) / 2,
-                rearDoorZ,
-              ]}
-            >
-              <cylinderGeometry args={[0.012, 0.012, rodY - (trayY + trayH / 2), 10]} />
-              <meshStandardMaterial {...chrome} />
+            <mesh position={[kitchenX, topBandY, kitchenOpenZ]} castShadow receiveShadow>
+              <boxGeometry args={[wallT, topBand, kitchenOpenLen]} />
+              <meshStandardMaterial {...wallMat} />
+              <Edges color={edgeColor} threshold={20} />
             </mesh>
 
-            {/* Curtains — kitchen-facing open side only */}
-            {Array.from({ length: 7 }).map((_, i) => {
-              const t = (i + 0.5) / 7;
-              // Keep clear of the solid sofa wall at −Z
-              const z = sofaZ + 0.08 + t * (d - 0.2);
+            {/* Rear-door wall: van-side lip follows the body taper; top band joins the ceiling */}
+            <WetRoomRearLip
+              y0={framedBottom}
+              y1={rearLipTop}
+              floorOuterX={rearFloorOuterX}
+              lip={lip}
+              cy={cy + floorY}
+              ceilingH={ceilingH}
+              wallTaper={wallTaper}
+              inwardSign={inwardSign}
+              z={rearDoorZ}
+              thickness={wallT}
+              material={wallMat}
+              edgeColor={edgeColor}
+            />
+            <WetRoomRearTopBand
+              kitchenX={kitchenX}
+              floorOuterX={rearFloorOuterX}
+              lip={lip}
+              band={topBand}
+              cy={cy + floorY}
+              cx={cx}
+              ceilingH={ceilingH}
+              wallTaper={wallTaper}
+              inwardSign={inwardSign}
+              ceilingLocalAt={ceilingLocalAt}
+              z={rearDoorZ}
+              thickness={wallT}
+              material={wallMat}
+              edgeColor={edgeColor}
+            />
+
+            {/* Rounded curtain rail hanging from the L-shaped top band */}
+            <WetRoomRoundedRail
+              kitchenX={kitchenX}
+              rearDoorZ={rearDoorZ}
+              kitchenOpenZ0={kitchenOpenZ0}
+              kitchenOpenZ1={kitchenOpenZ1}
+              rearOpenX0={rearOpenX0}
+              rearOpenX1={rearOpenX1}
+              rodY={rodY}
+              inwardSign={inwardSign}
+            />
+
+            {/* Curtains in the kitchen-face cutout */}
+            {Array.from({ length: 6 }).map((_, i) => {
+              const t = (i + 0.5) / 6;
+              const z = kitchenOpenZ0 + t * kitchenOpenLen;
               const wave = Math.sin(i * 1.1) * 0.012;
               return (
                 <mesh
                   key={`kitchen-curtain-${i}`}
                   position={[kitchenX - inwardSign * (0.02 + wave), curtainTop, z]}
                 >
-                  <boxGeometry args={[0.012, curtainH, (d - 0.2) / 7 - 0.008]} />
+                  <boxGeometry args={[0.012, curtainH, kitchenOpenLen / 6 - 0.008]} />
                   <meshStandardMaterial {...fabric} />
                 </mesh>
               );
             })}
-            {/* Curtains — rear-door open side only */}
-            {Array.from({ length: 7 }).map((_, i) => {
-              const t = (i + 0.5) / 7;
-              // Keep clear of the solid van wall at −inward
-              const x = wallX + inwardSign * (0.08 + t * (w - 0.2));
+            {/* Curtains in the rear-door cutout */}
+            {Array.from({ length: 6 }).map((_, i) => {
+              const t = (i + 0.5) / 6;
+              const x = rearCurtainX0 + inwardSign * t * rearCurtainLen;
               const wave = Math.sin(i * 1.1) * 0.012;
               return (
                 <mesh
                   key={`rear-curtain-${i}`}
                   position={[x, curtainTop, rearDoorZ - 0.02 - wave]}
                 >
-                  <boxGeometry args={[(w - 0.2) / 7 - 0.008, curtainH, 0.012]} />
+                  <boxGeometry args={[rearCurtainLen / 6 - 0.008, curtainH, 0.012]} />
                   <meshStandardMaterial {...fabric} />
                 </mesh>
               );
             })}
 
-            {/* Toilet in solid corner (van wall × sofa wall) */}
-            <mesh position={[-inwardSign * 0.2, -h / 2 + trayH + 0.22, -d * 0.22]}>
-              <boxGeometry args={[0.38, 0.42, 0.42]} />
-              <meshStandardMaterial color="#f8fafc" roughness={0.4} />
-            </mesh>
-            <mesh position={[-inwardSign * 0.2, -h / 2 + trayH + 0.44, -d * 0.22]}>
-              <cylinderGeometry args={[0.15, 0.16, 0.06, 20]} />
-              <meshStandardMaterial color="#e2e8f0" roughness={0.35} />
-            </mesh>
-
-            {/* Shower on van-wall solid face */}
+            {/* Shower on van-wall solid face (main toilet is now the dedicated BOXIO component on the tray) */}
             <mesh position={[wallX + inwardSign * 0.04, 0.15, 0.05]}>
               <boxGeometry args={[0.04, 0.12, 0.08]} />
               <meshStandardMaterial {...chrome} />
@@ -1043,6 +1568,21 @@ function ComponentMesh({ item, selected, hovered, plyTexture, onSelect, onHover 
             />
           )}
         </group>
+      )}
+
+      {item.visualType === 'boxioToilet' && (
+        <BoxioToiletUnit
+          w={w}
+          h={h}
+          d={d}
+          isSlideOutDrawer={layoutPreset === 'lengthwise-twin'}
+          slidOut={toiletSlidOut}
+          xray={itemXray}
+          benchPlyMat={benchPlyMat}
+          edgeColor={edgeColor}
+          emissive={emissive}
+          emissiveIntensity={emissiveIntensity}
+        />
       )}
 
       {item.visualType === 'box' && (
@@ -1099,12 +1639,20 @@ function ComponentMesh({ item, selected, hovered, plyTexture, onSelect, onHover 
 }
 
 export function InteriorComponents() {
-  const { components, selectedComponentId, selectComponent } = useVanStore();
+  const {
+    components,
+    selectedComponentId,
+    selectComponent,
+    showFloor,
+    subfloorThickness,
+    floorMaterial,
+  } = useVanStore();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const plyTexture = useMarinePlyTexture();
+  const floorY = getFloorHeightM(showFloor, subfloorThickness, floorMaterial);
 
   return (
-    <group name="camper-interior-components">
+    <group name="camper-interior-components" position={[0, floorY, 0]}>
       {components
         .filter((item) => item.visible)
         .map((item) => (
@@ -1113,6 +1661,7 @@ export function InteriorComponents() {
             item={item}
             selected={selectedComponentId === item.id}
             hovered={hoveredId === item.id}
+            floorY={floorY}
             plyTexture={plyTexture}
             onSelect={() => selectComponent(item.id)}
             onHover={(isHovered) =>
@@ -1120,6 +1669,7 @@ export function InteriorComponents() {
             }
           />
         ))}
+      <HangingBunk floorY={floorY} />
     </group>
   );
 }

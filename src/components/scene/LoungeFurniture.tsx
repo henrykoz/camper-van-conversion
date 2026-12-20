@@ -345,15 +345,90 @@ export function TwinLoungeBench({ item, edgeColor, plyMat, ...highlight }: Furni
   const cushionTop = h * 0.38 + padH / 2;
   const armrestY = cushionTop + OUTER_ARMREST_H / 2;
 
+  const boxW = w - 0.02;
+  const boxD = d - 0.02;
+  const boxCenterY = -h * 0.12;
+  const yFloor = boxCenterY - baseH / 2;
+  const yBaseTop = boxCenterY + baseH / 2;
+
   return (
     <group name="twin-lounge-bench">
-      {sofaBoxesMode !== 'hidden' && (
-        <mesh name="seat-base" position={[0, -h * 0.12, 0]} castShadow={!boxXray} receiveShadow={!boxXray}>
-          <boxGeometry args={[w - 0.02, baseH, d - 0.02]} />
-          <meshStandardMaterial {...baseMat} />
-          <Edges color={boxXray ? '#38bdf8' : edgeColor} threshold={20} />
-        </mesh>
-      )}
+      {sofaBoxesMode !== 'hidden' &&
+        (isDoorBench ? (
+          (() => {
+            // Front slide-out drawer cubby on the sliding-door-side sofa for the BOXIO toilet
+            const cubbyW = 0.34;
+            const cubbyD = 0.45;
+            const cubbyX = aisleSign * 0.103;
+            const cMinX = cubbyX - cubbyW / 2;
+            const cMaxX = cubbyX + cubbyW / 2;
+            const leftW = cMinX - -boxW / 2;
+            const rightW = boxW / 2 - cMaxX;
+            const frontZ = -boxD / 2 + cubbyD / 2;
+            const rearD = boxD - cubbyD;
+            const rearZ = cubbyD / 2;
+            const bottomRailH = 0.018;
+            const openH = 0.324;
+            const topRailH = Math.max(0.02, baseH - bottomRailH - openH);
+            const edge = boxXray ? '#38bdf8' : edgeColor;
+
+            return (
+              <group name="seat-base-with-toilet-cubby">
+                {/* Rear solid storage section */}
+                <mesh position={[0, boxCenterY, rearZ]} castShadow={!boxXray} receiveShadow={!boxXray}>
+                  <boxGeometry args={[boxW, baseH, rearD]} />
+                  <meshStandardMaterial {...baseMat} />
+                  <Edges color={edge} threshold={20} />
+                </mesh>
+                {/* Left & right front stiles framing the slide-out drawer bay */}
+                <mesh
+                  position={[(-boxW / 2 + cMinX) / 2, boxCenterY, frontZ]}
+                  castShadow={!boxXray}
+                  receiveShadow={!boxXray}
+                >
+                  <boxGeometry args={[leftW, baseH, cubbyD]} />
+                  <meshStandardMaterial {...baseMat} />
+                  <Edges color={edge} threshold={20} />
+                </mesh>
+                <mesh
+                  position={[(cMaxX + boxW / 2) / 2, boxCenterY, frontZ]}
+                  castShadow={!boxXray}
+                  receiveShadow={!boxXray}
+                >
+                  <boxGeometry args={[rightW, baseH, cubbyD]} />
+                  <meshStandardMaterial {...baseMat} />
+                  <Edges color={edge} threshold={20} />
+                </mesh>
+                {/* Bottom cubby floor rail */}
+                <mesh
+                  position={[cubbyX, yFloor + bottomRailH / 2, frontZ]}
+                  castShadow={!boxXray}
+                  receiveShadow={!boxXray}
+                >
+                  <boxGeometry args={[cubbyW, bottomRailH, cubbyD]} />
+                  <meshStandardMaterial {...baseMat} />
+                  <Edges color={edge} threshold={20} />
+                </mesh>
+                {/* Top header rail above drawer opening */}
+                <mesh
+                  position={[cubbyX, yBaseTop - topRailH / 2, frontZ]}
+                  castShadow={!boxXray}
+                  receiveShadow={!boxXray}
+                >
+                  <boxGeometry args={[cubbyW, topRailH, cubbyD]} />
+                  <meshStandardMaterial {...baseMat} />
+                  <Edges color={edge} threshold={20} />
+                </mesh>
+              </group>
+            );
+          })()
+        ) : (
+          <mesh name="seat-base" position={[0, boxCenterY, 0]} castShadow={!boxXray} receiveShadow={!boxXray}>
+            <boxGeometry args={[boxW, baseH, boxD]} />
+            <meshStandardMaterial {...baseMat} />
+            <Edges color={boxXray ? '#38bdf8' : edgeColor} threshold={20} />
+          </mesh>
+        ))}
 
       {sofaCushionsMode !== 'hidden' && (
         <RoundedBox

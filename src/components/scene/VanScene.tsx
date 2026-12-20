@@ -7,6 +7,7 @@ import { CameraPreset, useVanStore } from '../../store/useVanStore';
 import { ESprinterShell } from './ESprinterShell';
 import { InteriorComponents } from './InteriorComponents';
 import { DimensionGuides } from './DimensionGuides';
+import { getFloorHeightM } from './CargoFloor';
 
 function getCameraPresets(driveSide: 'LHD' | 'RHD'): Record<
   CameraPreset,
@@ -59,10 +60,14 @@ function CameraRig() {
 export function VanScene() {
   const floorVariant = useVanStore((s) => s.floorVariant);
   const showGrid = useVanStore((s) => s.showGrid);
+  const showFloor = useVanStore((s) => s.showFloor);
+  const subfloorThickness = useVanStore((s) => s.subfloorThickness);
+  const floorMaterial = useVanStore((s) => s.floorMaterial);
   const selectComponent = useVanStore((s) => s.selectComponent);
 
   const specs = ESPRINTER_L2H2_SPECS[floorVariant];
   const halfLen = mm(specs.cargoLength) / 2;
+  const floorY = getFloorHeightM(showFloor, subfloorThickness, floorMaterial);
 
   return (
     <Canvas
@@ -102,7 +107,7 @@ export function VanScene() {
         {/* Interior floor 100 mm / 500 mm CAD measurement grid */}
         {showGrid && (
           <Grid
-            position={[0, 0.003, halfLen]}
+            position={[0, floorY + 0.002, halfLen]}
             args={[mm(specs.maxWidth), mm(specs.cargoLength)]}
             cellSize={0.1}
             cellThickness={0.5}

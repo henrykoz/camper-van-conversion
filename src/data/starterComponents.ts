@@ -31,6 +31,7 @@ export type ComponentVisualType =
   | 'infill'
   | 'table'
   | 'wetRoom'
+  | 'boxioToilet'
   | 'box';
 
 export type LayoutPresetId =
@@ -225,6 +226,20 @@ export const TRANSVERSE_COMPONENTS: CamperComponent[] = [
     notes:
       'Single-seat storage bench behind the front seat with under-seat storage.',
   },
+  {
+    id: 'boxio-toilet',
+    name: 'BOXIO Urine Diverting Toilet',
+    category: 'bathroom',
+    visualType: 'boxioToilet',
+    dimensions: { width: 300, depth: 400, height: 280 },
+    position: { x: 0, y: 0, z: 1980 },
+    color: '#1c2128',
+    visible: true,
+    notes:
+      'BOXIO Urine Diverting Toilet Starter Set (400 × 300 × 280 mm Eurobox, 5 L urine canister + 5.7 L solids container, waterless & chemical-free). Tucked in the accessible center cubby under the front of the transverse bed.',
+    priceGbp: 189.99,
+    productUrl: 'https://boxio.uk/products/urine-diverting-toilet-starter-set',
+  },
 ];
 
 export const LENGTHWISE_TWIN_COMPONENTS: CamperComponent[] = [
@@ -250,7 +265,7 @@ export const LENGTHWISE_TWIN_COMPONENTS: CamperComponent[] = [
     color: '#64748b',
     visible: true,
     notes:
-      'Opposite 1,915 × 620 mm lengthwise bench next to the sliding door, flush against the lined wall with 50 mm clearance to the rear doors.',
+      'Opposite 1,915 × 620 mm lengthwise bench next to the sliding door, housing the front slide-out BOXIO toilet drawer and rear electrical bay.',
   },
   {
     id: 'middle-infill',
@@ -326,16 +341,30 @@ export const LENGTHWISE_TWIN_COMPONENTS: CamperComponent[] = [
       '1,915 mm marine-ply cargo rack aligned with the kitchen overhead cabinet, clear of the upper ribs, ply, and rear doors (50 mm gap).',
   },
   {
+    id: 'boxio-toilet',
+    name: 'BOXIO Urine Diverting Toilet (Slide-Out)',
+    category: 'bathroom',
+    visualType: 'boxioToilet',
+    dimensions: { width: 300, depth: 400, height: 280 },
+    position: { x: 430, y: 26, z: 1438 },
+    color: '#1c2128',
+    visible: true,
+    notes:
+      'BOXIO Urine Diverting Toilet Starter Set (400 × 300 × 280 mm Eurobox, 5 L urine canister + 5.7 L solids container). Mounted on heavy-duty telescopic runners inside the front bay of the sliding-door-side sofa, sliding out into the internal front cargo floor (usable in both Sofa and Double Bed modes).',
+    priceGbp: 189.99,
+    productUrl: 'https://boxio.uk/products/urine-diverting-toilet-starter-set',
+  },
+  {
     id: 'electrical-box',
     name: 'Electrical & Battery Box',
     category: 'utilities',
     visualType: 'electrical',
     dimensions: { width: 380, depth: 900, height: 380 },
-    position: { x: 440, y: 0, z: 1700 },
+    position: { x: 440, y: 0, z: 1880 },
     color: '#475569',
     visible: true,
     notes:
-      'Hidden inside bench B (opposite the kitchen & water system): LiFePO4 battery bank, MPPT and inverter.',
+      'Hidden inside bench B behind the front BOXIO slide-out bay (opposite the kitchen & water system): LiFePO4 battery bank, MPPT and inverter.',
   },
   {
     id: 'water-tank',
@@ -423,15 +452,29 @@ export const FRONT_LOUNGE_COMPONENTS: CamperComponent[] = [
   },
   {
     id: 'wet-room',
-    name: 'Corner Wet Room (Shower + Toilet)',
+    name: 'Corner Wet Room (Shower + BOXIO Toilet)',
     category: 'bathroom',
     visualType: 'wetRoom',
-    dimensions: { width: 840, depth: 900, height: 1850 },
-    position: { x: -423, y: 0, z: 2375 },
+    dimensions: { width: 740, depth: 840, height: 1850 },
+    position: { x: -473, y: 0, z: 2435 },
     color: '#e2e8f0',
     visible: true,
     notes:
-      'Open wet room in the left-rear corner (840 × 900 × 1,850 mm), flush to the lined wall and 100 mm forward of the rear doors.',
+      'Wet room in the left-rear corner (740 × 840 × 1,850 mm) around an 800 × 700 × 80 mm tray, flush to the lined wall and 100 mm forward of the rear doors, housing the shower and portable BOXIO separating toilet.',
+  },
+  {
+    id: 'boxio-toilet',
+    name: 'BOXIO Urine Diverting Toilet',
+    category: 'bathroom',
+    visualType: 'boxioToilet',
+    dimensions: { width: 300, depth: 400, height: 280 },
+    position: { x: -620, y: 80, z: 2490 },
+    color: '#1c2128',
+    visible: true,
+    notes:
+      'BOXIO Urine Diverting Toilet Starter Set (400 × 300 × 280 mm Eurobox, 5 L urine canister + 5.7 L solids container). Seated on the wet-room shower tray so it can easily lift out during showering.',
+    priceGbp: 189.99,
+    productUrl: 'https://boxio.uk/products/urine-diverting-toilet-starter-set',
   },
   {
     id: 'kitchen-galley',
@@ -647,7 +690,7 @@ export const LAYOUT_PRESETS: Record<LayoutPresetId, LayoutPreset> = {
     label: 'Front L-Lounge',
     shortLabel: 'Front L-Lounge',
     description:
-      'Convertible front L-sofa; left-rear wet room (shower + toilet); right-rear kitchen and fridge.',
+      'Convertible front L-sofa; left-rear wet room with 800 × 700 mm tray (shower + toilet); right-rear kitchen and fridge.',
     components: [...FRONT_LOUNGE_COMPONENTS, ...ROOF_SOLAR_AND_POWER_COMPONENTS],
   },
 };

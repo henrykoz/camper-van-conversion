@@ -106,6 +106,13 @@ function getEstimatedSpecs(item: CamperComponent): {
         weightKg: '~36 kg (est. w/ LiFePO4 bank)',
         materialNote: 'Battery bank, MPPT solar controller & inverter bay',
       };
+    case 'boxioToilet':
+      return {
+        thickness: 'Recycled PP Eurobox (400 × 300 × 280 mm)',
+        weightKg: '~3.9 kg empty',
+        materialNote:
+          'BOXIO Urine Diverting Toilet Starter Set (5 L urine canister + 5.7 L solids container, hemp litter & bio-bags)',
+      };
     default:
       return {
         thickness: '—',
@@ -182,6 +189,9 @@ export function ContextMenu() {
     setTableFinish,
     cushionMaterial,
     setCushionMaterial,
+    layoutPreset,
+    toiletSlidOut,
+    setToiletSlidOut,
   } = useVanStore();
 
   useEffect(() => {
@@ -444,6 +454,47 @@ export function ContextMenu() {
               />
             )}
 
+            {menuItem.visualType === 'boxioToilet' && layoutPreset === 'lengthwise-twin' && (
+              <>
+                <div className="space-y-1">
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                    Sofa Drawer
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-950/70 p-0.5 ring-1 ring-slate-800">
+                    {(
+                      [
+                        { out: false, label: 'Stowed' },
+                        { out: true, label: 'Slide Out' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => setToiletSlidOut(opt.out)}
+                        className={`rounded-md py-1 text-[10px] font-medium transition-colors ${
+                          toiletSlidOut === opt.out
+                            ? 'bg-sky-500/20 text-sky-300'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <SwatchGroup<PlyFinish>
+                  title="Drawer Front Ply"
+                  options={(['natural', 'clearCoat', 'lightWash'] as PlyFinish[]).map((f) => ({
+                    id: f,
+                    label: PLY_FINISH_META[f].label,
+                    color: PLY_FINISH_META[f].color,
+                  }))}
+                  value={benchPlyFinish}
+                  onChange={setBenchPlyFinish}
+                />
+              </>
+            )}
+
             {/* Show Product Details */}
             <button
               type="button"
@@ -525,7 +576,11 @@ export function ContextMenu() {
                   rel="noreferrer"
                   className="inline-block pt-1 text-[11px] text-sky-400 underline-offset-2 hover:underline"
                 >
-                  View on Amazon UK ↗
+                  {detailsItem.productUrl.includes('amazon.')
+                    ? 'View on Amazon UK ↗'
+                    : detailsItem.productUrl.includes('boxio.uk')
+                      ? 'View on BOXIO UK ↗'
+                      : 'View product ↗'}
                 </a>
               )}
             </div>

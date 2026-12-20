@@ -49,6 +49,8 @@ export function RightSidebar() {
     setLayoutPreset,
     bedExpanded,
     setBedExpanded,
+    toiletSlidOut,
+    setToiletSlidOut,
     components,
     selectedComponentId,
     selectComponent,
@@ -145,6 +147,24 @@ export function RightSidebar() {
                 : layoutPreset === 'front-lounge'
                   ? 'The oak table lowers under the infill cushions in bed mode.'
                   : 'Facing lounge benches with backrests; 446 mm aisle to the rear doors.'}
+            </p>
+          </div>
+        )}
+
+        {layoutPreset === 'lengthwise-twin' && (
+          <div className="mt-2 border-t border-slate-800/70 pt-2">
+            <div className="mb-1 text-[10px] font-medium uppercase tracking-wider text-slate-400">
+              BOXIO Toilet (Door-Side Sofa)
+            </div>
+            <ModeSwitch
+              labels={['Stowed', 'Slide Out']}
+              active={toiletSlidOut}
+              onChange={setToiletSlidOut}
+            />
+            <p className="mt-1 text-[10px] leading-snug text-slate-500">
+              {toiletSlidOut
+                ? 'Slid out 475 mm on telescopic runners into the internal front cargo bay.'
+                : 'Tucked flush inside the front bay of the sliding-door-side sofa.'}
             </p>
           </div>
         )}
@@ -249,7 +269,9 @@ export function RightSidebar() {
                 >
                   {selected.productUrl.includes('amazon.')
                     ? 'View on Amazon UK ↗'
-                    : 'View product ↗'}
+                    : selected.productUrl.includes('boxio.uk')
+                      ? 'View on BOXIO UK ↗'
+                      : 'View product ↗'}
                 </a>
               )}
             </div>

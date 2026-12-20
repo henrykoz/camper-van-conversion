@@ -8,6 +8,12 @@ import type {
   PlyFinish,
   WorktopFinish,
 } from '../components/scene/PlyLining';
+import type {
+  FloorMaterial,
+  SubfloorThickness,
+} from '../components/scene/CargoFloor';
+import type { LTrackFinish } from '../components/scene/LTrackSystem';
+import type { BunkFrameFinish } from '../components/scene/HangingBunk';
 import {
   CamperComponent,
   LAYOUT_PRESETS,
@@ -73,6 +79,8 @@ interface VanState {
   rearFacing: Record<CabSeat, boolean>;
   /** Lounge layouts: false = sofa mode, true = middle infill expanded into a double bed */
   bedExpanded: boolean;
+  /** Long Twin layout: slides the BOXIO toilet drawer out from the sliding-door-side sofa into the front cargo bay */
+  toiletSlidOut: boolean;
   fanPosition: FanPosition;
   solarRackMode: ShellVisibilityMode;
   solarPanelsMode: ShellVisibilityMode;
@@ -81,6 +89,16 @@ interface VanState {
   showWallLining: boolean;
   showCeilingLining: boolean;
   showInsulation: boolean;
+  showFloor: boolean;
+  subfloorThickness: SubfloorThickness;
+  floorMaterial: FloorMaterial;
+  showLTrack: boolean;
+  lTrackFinish: LTrackFinish;
+  lTrackFloor: boolean;
+  lTrackWalls: boolean;
+  lTrackCeiling: boolean;
+  showHangingBunk: boolean;
+  bunkFrameFinish: BunkFrameFinish;
   plyFinish: PlyFinish;
   benchPlyFinish: PlyFinish;
   wallMaterial: LiningMaterial;
@@ -120,6 +138,7 @@ interface VanState {
   setRearDoorAngle: (angle: RearDoorAngle) => void;
   setRearFacing: (seat: CabSeat, rear: boolean) => void;
   setBedExpanded: (expanded: boolean) => void;
+  setToiletSlidOut: (slidOut: boolean) => void;
   setFanPosition: (pos: FanPosition) => void;
   setSolarRackMode: (mode: ShellVisibilityMode) => void;
   setSolarPanelsMode: (mode: ShellVisibilityMode) => void;
@@ -127,6 +146,16 @@ interface VanState {
   setShowWallLining: (show: boolean) => void;
   setShowCeilingLining: (show: boolean) => void;
   setShowInsulation: (show: boolean) => void;
+  setShowFloor: (show: boolean) => void;
+  setSubfloorThickness: (thickness: SubfloorThickness) => void;
+  setFloorMaterial: (material: FloorMaterial) => void;
+  setShowLTrack: (show: boolean) => void;
+  setLTrackFinish: (finish: LTrackFinish) => void;
+  setLTrackFloor: (show: boolean) => void;
+  setLTrackWalls: (show: boolean) => void;
+  setLTrackCeiling: (show: boolean) => void;
+  setShowHangingBunk: (show: boolean) => void;
+  setBunkFrameFinish: (finish: BunkFrameFinish) => void;
   setPlyFinish: (finish: PlyFinish) => void;
   setBenchPlyFinish: (finish: PlyFinish) => void;
   setWallMaterial: (mat: LiningMaterial) => void;
@@ -165,10 +194,11 @@ export const useVanStore = create<VanState>((set) => ({
   cabSeparation: 'divider',
   cabDividerMode: 'solid',
   cabCurtainsOpen: true,
-  slidingDoorOpen: true,
+  slidingDoorOpen: false,
   rearDoorAngle: 0,
   rearFacing: { driver: false, bench: false },
   bedExpanded: false,
+  toiletSlidOut: false,
   fanPosition: 'front',
   solarRackMode: 'solid',
   solarPanelsMode: 'solid',
@@ -176,6 +206,16 @@ export const useVanStore = create<VanState>((set) => ({
   showWallLining: true,
   showCeilingLining: true,
   showInsulation: true,
+  showFloor: true,
+  subfloorThickness: 12,
+  floorMaterial: 'lvt',
+  showLTrack: true,
+  lTrackFinish: 'black',
+  lTrackFloor: true,
+  lTrackWalls: true,
+  lTrackCeiling: true,
+  showHangingBunk: true,
+  bunkFrameFinish: 'black',
   plyFinish: 'natural',
   benchPlyFinish: 'natural',
   wallMaterial: 'ply',
@@ -189,7 +229,7 @@ export const useVanStore = create<VanState>((set) => ({
     roof: 'xray',
     leftWall: 'solid',
     rightWall: 'solid',
-    rearDoors: 'hidden',
+    rearDoors: 'solid',
     cab: 'solid',
   },
   sofaCushionsMode: 'solid',
@@ -237,6 +277,7 @@ export const useVanStore = create<VanState>((set) => ({
   setRearFacing: (seat, rear) =>
     set((state) => ({ rearFacing: { ...state.rearFacing, [seat]: rear } })),
   setBedExpanded: (bedExpanded) => set({ bedExpanded }),
+  setToiletSlidOut: (toiletSlidOut) => set({ toiletSlidOut }),
   setFanPosition: (fanPosition) => set({ fanPosition }),
   setSolarRackMode: (solarRackMode) => set({ solarRackMode }),
   setSolarPanelsMode: (solarPanelsMode) => set({ solarPanelsMode }),
@@ -244,6 +285,16 @@ export const useVanStore = create<VanState>((set) => ({
   setShowWallLining: (showWallLining) => set({ showWallLining }),
   setShowCeilingLining: (showCeilingLining) => set({ showCeilingLining }),
   setShowInsulation: (showInsulation) => set({ showInsulation }),
+  setShowFloor: (showFloor) => set({ showFloor }),
+  setSubfloorThickness: (subfloorThickness) => set({ subfloorThickness }),
+  setFloorMaterial: (floorMaterial) => set({ floorMaterial }),
+  setShowLTrack: (showLTrack) => set({ showLTrack }),
+  setLTrackFinish: (lTrackFinish) => set({ lTrackFinish }),
+  setLTrackFloor: (lTrackFloor) => set({ lTrackFloor }),
+  setLTrackWalls: (lTrackWalls) => set({ lTrackWalls }),
+  setLTrackCeiling: (lTrackCeiling) => set({ lTrackCeiling }),
+  setShowHangingBunk: (showHangingBunk) => set({ showHangingBunk }),
+  setBunkFrameFinish: (bunkFrameFinish) => set({ bunkFrameFinish }),
   setPlyFinish: (plyFinish) => set({ plyFinish }),
   setBenchPlyFinish: (benchPlyFinish) => set({ benchPlyFinish }),
   setWallMaterial: (wallMaterial) => set({ wallMaterial }),
@@ -300,6 +351,8 @@ export const useVanStore = create<VanState>((set) => ({
         };
       }
       return {
+        slidingDoorOpen: false,
+        rearDoorAngle: 0,
         shell: {
           roof: 'solid',
           leftWall: 'solid',
@@ -323,6 +376,7 @@ export const useVanStore = create<VanState>((set) => ({
     set((state) => ({
       layoutPreset,
       bedExpanded: false,
+      toiletSlidOut: false,
       components: getComponentsForPreset(layoutPreset, state.driveSide),
       selectedComponentId: null,
     })),
@@ -353,6 +407,7 @@ export const useVanStore = create<VanState>((set) => ({
   resetLayout: () =>
     set((state) => ({
       bedExpanded: false,
+      toiletSlidOut: false,
       components: getComponentsForPreset(state.layoutPreset, state.driveSide),
       selectedComponentId: null,
     })),

@@ -199,8 +199,10 @@ export function useUpholsteryTexture(): THREE.CanvasTexture {
 
 /**
  * Procedural acoustic wood-slat panel texture with deep matte black felt gaps between slats.
+ * Pass `vertical = true` for textures mapped where shape X runs crosswise (e.g. ceiling panels)
+ * so the slats run lengthwise front-to-back along Z.
  */
-export function useSlattedTexture(): THREE.CanvasTexture {
+export function useSlattedTexture(vertical = false): THREE.CanvasTexture {
   return useMemo(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
@@ -223,22 +225,35 @@ export function useSlattedTexture(): THREE.CanvasTexture {
     };
 
     for (let i = 0; i < slatCount; i++) {
-      const y = i * pitch + gap / 2;
+      const pos = i * pitch + gap / 2;
       const shade = 212 + Math.floor((rand() - 0.5) * 24);
       ctx.fillStyle = `rgb(${shade}, ${Math.floor(shade * 0.85)}, ${Math.floor(shade * 0.65)})`;
-      ctx.fillRect(0, y, 512, slatW);
+      if (vertical) {
+        ctx.fillRect(pos, 0, slatW, 512);
+      } else {
+        ctx.fillRect(0, pos, 512, slatW);
+      }
 
       // Subtle wood grain lines along each slat
       for (let g = 0; g < 18; g++) {
-        const gy = y + rand() * slatW;
+        const gp = pos + rand() * slatW;
         ctx.fillStyle = `rgba(110, 74, 38, ${0.04 + rand() * 0.08})`;
-        ctx.fillRect(0, gy, 512, 1 + rand());
+        if (vertical) {
+          ctx.fillRect(gp, 0, 1 + rand(), 512);
+        } else {
+          ctx.fillRect(0, gp, 512, 1 + rand());
+        }
       }
 
       // Soft bevel shadow along both edges of each slat
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
-      ctx.fillRect(0, y, 512, 1.5);
-      ctx.fillRect(0, y + slatW - 1.5, 512, 1.5);
+      if (vertical) {
+        ctx.fillRect(pos, 0, 1.5, 512);
+        ctx.fillRect(pos + slatW - 1.5, 0, 1.5, 512);
+      } else {
+        ctx.fillRect(0, pos, 512, 1.5);
+        ctx.fillRect(0, pos + slatW - 1.5, 512, 1.5);
+      }
     }
 
     const tex = new THREE.CanvasTexture(canvas);
@@ -247,7 +262,7 @@ export function useSlattedTexture(): THREE.CanvasTexture {
     tex.repeat.set(1.5, 1.5);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
-  }, []);
+  }, [vertical]);
 }
 
 /** Shared material builder for both walls and ceiling lining panels. */
@@ -902,7 +917,7 @@ export function CeilingPlyLining({
 }: CeilingPlyLiningProps) {
   const xray = mode === 'xray';
   const carpetTex = useUpholsteryTexture();
-  const slatTex = useSlattedTexture();
+  const slatTex = useSlattedTexture(true);
   const ribs = useMemo(() => cargoRibZs(length), [length]);
   // Seal fully across the ceiling to meet the upper wall panels
   const panelWidth = roofWidth - 0.02;
@@ -1124,6 +1139,332 @@ export function SlidingDoorUpperLining({
         <meshStandardMaterial {...matProps} />
         <Edges threshold={32} color={edgeColor} />
       </mesh>
+    </group>
+  );
+}
+
+/**
+ * Traces the contoured VS30 Sprinter upper rear-door window opening in (X, Y)
+ * for either the left (`sideSign = -1`) or right (`sideSign = 1`) door leaf.
+ * Positive `inset` shrinks the loop inward; negative `inset` expands it outward.
+ */
+export function traceRearDoorWindowPath(
+  target: THREE.Shape | THREE.Path,
+  sideSign: 1 | -1,
+  halfW: number,
+  height: number,
+  taper: number,
+  thickness: number,
+  inset = 0,
+) {
+  const uIn = 0.066 + inset;
+  const yBotIn = 1.01 + inset;
+  const yBotOut = 1.075 + inset;
+  const yTop = height - 0.25 - inset;
+  const uOutAt = (y: number) =>
+    halfW + thickness - wallInwardAt(Math.max(0, y), height, taper) - 0.165 - inset;
+
+  const uOutTop = uOutAt(yTop);
+  const uOutBot = uOutAt(yBotOut);
+  const r = Math.max(0.025, Math.min(0.075 - inset * 0.75, (uOutTop - uIn) * 0.32));
+
+  const lenOut = Math.hypot(uOutBot - uOutTop, yBotOut - yTop);
+  const tu = (uOutBot - uOutTop) / Math.max(0.01, lenOut);
+  const ty = (yBotOut - yTop) / Math.max(0.01, lenOut);
+  const yMid = (yTop + yBotOut) / 2;
+  const uMid = uOutAt(yMid);
+
+  const px = (u: number) => sideSign * u;
+
+  target.moveTo(px(uIn), yBotIn + r);
+  target.lineTo(px(uIn), yTop - r);
+  target.quadraticCurveTo(px(uIn), yTop, px(uIn + r), yTop);
+  // Subtle roof-matched top camber across to the outer D-pillar corner
+  target.quadraticCurveTo(
+    px((uIn + uOutTop) / 2),
+    yTop + 0.012,
+    px(uOutTop - r),
+    yTop,
+  );
+  target.quadraticCurveTo(
+    px(uOutTop),
+    yTop,
+    px(uOutTop + tu * r),
+    yTop + ty * r,
+  );
+  // Tapered outer edge paralleling the curved upper D-pillar
+  target.quadraticCurveTo(
+    px(uMid),
+    yMid,
+    px(uOutBot - tu * r),
+    yBotOut - ty * r,
+  );
+  // Sweeping Sprinter lower-outer corner rising smoothly toward the D-pillar
+  target.quadraticCurveTo(
+    px(uOutBot),
+    yBotOut,
+    px(uOutBot - r),
+    yBotOut - 0.16 * r,
+  );
+  target.quadraticCurveTo(
+    px(uIn + (uOutBot - uIn) * 0.45),
+    yBotIn + 0.004,
+    px(uIn + r),
+    yBotIn,
+  );
+  target.quadraticCurveTo(px(uIn), yBotIn, px(uIn), yBotIn + r);
+}
+
+/**
+ * Traces the rounded, sculpted lower inner recess on a VS30 Sprinter rear door leaf.
+ */
+function traceRearDoorLowerRecessPath(
+  target: THREE.Shape | THREE.Path,
+  sideSign: 1 | -1,
+  halfW: number,
+  inset = 0,
+): { bolts: [number, number][] } {
+  const uIn = 0.074 + inset;
+  const uOutBot = halfW - 0.132 - inset;
+  const uOutTop = halfW - 0.112 - inset;
+  const yBot = 0.095 + inset;
+  const yTop = 0.835 - inset;
+  const r = Math.max(0.035, 0.095 - inset * 0.85);
+  const px = (u: number) => sideSign * u;
+
+  target.moveTo(px(uIn), yBot + r);
+  target.lineTo(px(uIn), yTop - r);
+  target.quadraticCurveTo(px(uIn), yTop, px(uIn + r), yTop);
+  target.quadraticCurveTo(
+    px((uIn + uOutTop) / 2),
+    yTop + 0.008,
+    px(uOutTop - r),
+    yTop,
+  );
+  target.quadraticCurveTo(px(uOutTop), yTop, px(uOutTop), yTop - r);
+  target.lineTo(px(uOutBot), yBot + r);
+  target.quadraticCurveTo(px(uOutBot), yBot, px(uOutBot - r), yBot);
+  target.quadraticCurveTo(
+    px((uIn + uOutBot) / 2),
+    yBot - 0.006,
+    px(uIn + r),
+    yBot,
+  );
+  target.quadraticCurveTo(px(uIn), yBot, px(uIn), yBot + r);
+
+  // Perimeter M6 rivnut bolt stations tucked neatly inside the rounded contour
+  const bIn = uIn + 0.036;
+  const bOutTop = uOutTop - 0.038;
+  const bOutBot = uOutBot - 0.038;
+  const bMidU = (uIn + (uOutTop + uOutBot) / 2) / 2;
+  const bBot = yBot + 0.034;
+  const bTop = yTop - 0.034;
+  const bMidY = (yBot + yTop) / 2;
+
+  return {
+    bolts: [
+      [px(bIn + 0.025), bBot + 0.012],
+      [px(bMidU), bBot - 0.002],
+      [px(bOutBot - 0.025), bBot + 0.012],
+      [px(bIn), bMidY],
+      [px((bOutTop + bOutBot) / 2), bMidY],
+      [px(bIn + 0.025), bTop - 0.012],
+      [px(bMidU), bTop + 0.002],
+      [px(bOutTop - 0.025), bTop - 0.012],
+    ],
+  };
+}
+
+/**
+ * Interior finishing for one Sprinter rear barn door leaf:
+ * - Full-height contoured stretch-carpet upholstery surround wrapping the upper window frame
+ *   (no upper wood panel) + molded upholstered window reveal collar bridging to the tinted glass.
+ * - Sculpted, rounded-corner lower recessed cavity housing a carpet-upholstered contoured
+ *   6 mm removable insert card with perimeter M6 rivnut/trim fixings.
+ */
+export function RearDoorInteriorTrim({
+  sideSign,
+  halfW,
+  height,
+  taper,
+  wallT,
+  wallMaterial,
+  mode,
+}: {
+  sideSign: 1 | -1;
+  halfW: number;
+  height: number;
+  taper: number;
+  wallT: number;
+  wallMaterial: LiningMaterial;
+  mode: ShellVisibilityMode;
+}) {
+  const xray = mode === 'xray';
+  const carpetTex = useUpholsteryTexture();
+  // Always use soft stretch-carpet upholstery on the rear door surround & rounded lower recess
+  // (matching Silver/Cream when active, or classic campervan Grey carpet when walls are ply/slatted).
+  const carpetChoice: 'grey' | 'silver' | 'cream' =
+    wallMaterial === 'silver' || wallMaterial === 'cream' ? wallMaterial : 'grey';
+  const carpetMeta = LINING_MATERIAL_META[carpetChoice];
+
+  const {
+    upholsteryFrameGeom,
+    windowCollarGeom,
+    recessDishGeom,
+    lowerPlyGeom,
+    bolts,
+  } = useMemo(() => {
+    const px = (u: number) => sideSign * u;
+    const uFrameIn = 0.03;
+    const yFrameBot = 0.045;
+    const yFrameTop = height - 0.055;
+    const rF = 0.055;
+    const uFrameOutAt = (y: number) =>
+      halfW + wallT - wallInwardAt(Math.max(0, y), height, taper) - 0.068;
+
+    const uOutBot = uFrameOutAt(yFrameBot);
+    const uOutMid = uFrameOutAt((yFrameBot + yFrameTop) / 2);
+    const uOutTop = uFrameOutAt(yFrameTop);
+
+    // 1. Full-height contoured upholstered door frame
+    const frameShape = new THREE.Shape();
+    frameShape.moveTo(px(uFrameIn), yFrameBot + rF);
+    frameShape.lineTo(px(uFrameIn), yFrameTop - rF);
+    frameShape.quadraticCurveTo(px(uFrameIn), yFrameTop, px(uFrameIn + rF), yFrameTop);
+    frameShape.quadraticCurveTo(
+      px((uFrameIn + uOutTop) / 2),
+      yFrameTop + 0.015,
+      px(uOutTop - rF),
+      yFrameTop,
+    );
+    frameShape.quadraticCurveTo(px(uOutTop), yFrameTop, px(uOutTop), yFrameTop - rF);
+    frameShape.quadraticCurveTo(px(uOutMid), (yFrameBot + yFrameTop) / 2, px(uOutBot), yFrameBot + rF);
+    frameShape.quadraticCurveTo(px(uOutBot), yFrameBot, px(uOutBot - rF), yFrameBot);
+    frameShape.lineTo(px(uFrameIn + rF), yFrameBot);
+    frameShape.quadraticCurveTo(px(uFrameIn), yFrameBot, px(uFrameIn), yFrameBot + rF);
+
+    // Cut upper window opening & lower rounded recess opening out of the upholstered frame
+    const winHole = new THREE.Path();
+    traceRearDoorWindowPath(winHole, sideSign, halfW, height, taper, wallT, -0.002);
+    frameShape.holes.push(winHole);
+
+    const recessHole = new THREE.Path();
+    traceRearDoorLowerRecessPath(recessHole, sideSign, halfW, 0);
+    frameShape.holes.push(recessHole);
+
+    const frameGeom = new THREE.ExtrudeGeometry(frameShape, {
+      depth: 0.012,
+      bevelEnabled: true,
+      bevelThickness: 0.004,
+      bevelSize: 0.004,
+      bevelSegments: 2,
+      curveSegments: 14,
+    });
+    // Seat flush against inner door face (-0.016) projecting inward to -0.032
+    frameGeom.translate(0, 0, -0.028);
+
+    // 2. Molded upholstered window reveal collar bridging from inner trim (-0.032) to glass frit (+0.016)
+    const collarOuter = new THREE.Shape();
+    traceRearDoorWindowPath(collarOuter, sideSign, halfW, height, taper, wallT, -0.028);
+    const collarInner = new THREE.Path();
+    traceRearDoorWindowPath(collarInner, sideSign, halfW, height, taper, wallT, 0.003);
+    collarOuter.holes.push(collarInner);
+
+    const collarGeom = new THREE.ExtrudeGeometry(collarOuter, {
+      depth: 0.044,
+      bevelEnabled: true,
+      bevelThickness: 0.004,
+      bevelSize: 0.004,
+      bevelSegments: 2,
+      curveSegments: 14,
+    });
+    collarGeom.translate(0, 0, -0.03);
+
+    // 3. Upholstered recess backing rim behind the lower ply insert so the step-down pocket is sealed
+    const dishShape = new THREE.Shape();
+    traceRearDoorLowerRecessPath(dishShape, sideSign, halfW, -0.014);
+    const dishGeom = new THREE.ExtrudeGeometry(dishShape, {
+      depth: 0.004,
+      bevelEnabled: false,
+      curveSegments: 12,
+    });
+    dishGeom.translate(0, 0, -0.019);
+
+    // 4. Contoured, rounded 6 mm marine-ply lower cover seated inside the recessed pocket
+    const plyShape = new THREE.Shape();
+    const { bolts: boltPts } = traceRearDoorLowerRecessPath(plyShape, sideSign, halfW, 0.006);
+    const plyGeom = new THREE.ExtrudeGeometry(plyShape, {
+      depth: PLY_T,
+      bevelEnabled: true,
+      bevelThickness: 0.0015,
+      bevelSize: 0.0015,
+      bevelSegments: 2,
+      curveSegments: 14,
+    });
+    // Recessed ~7 mm inside the outer upholstered bolster face (-0.032 vs -0.025)
+    plyGeom.translate(0, 0, -0.024);
+
+    return {
+      upholsteryFrameGeom: frameGeom,
+      windowCollarGeom: collarGeom,
+      recessDishGeom: dishGeom,
+      lowerPlyGeom: plyGeom,
+      bolts: boltPts,
+    };
+  }, [sideSign, halfW, height, taper, wallT]);
+
+  const carpetMatProps = xray
+    ? {
+        color: carpetMeta.color,
+        transparent: true,
+        opacity: 0.18,
+        depthWrite: false,
+        roughness: 0.95,
+        metalness: 0,
+        side: THREE.DoubleSide as THREE.Side,
+      }
+    : {
+        map: carpetTex,
+        color: carpetMeta.color,
+        roughness: 0.95,
+        metalness: 0,
+        side: THREE.DoubleSide as THREE.Side,
+      };
+
+  // Slightly deeper recessed shade inside the pocket rim so the rounded recess contour reads clearly
+  const recessRimColor = useMemo(
+    () => new THREE.Color(carpetMeta.color).multiplyScalar(0.78).getStyle(),
+    [carpetMeta.color],
+  );
+
+  return (
+    <group name={`rear-door-interior-trim-${sideSign < 0 ? 'left' : 'right'}`}>
+      {/* Upholstered inner door surround + window trim collar + shadowed lower pocket rim */}
+      <mesh geometry={upholsteryFrameGeom} castShadow={!xray} receiveShadow={!xray}>
+        <meshStandardMaterial {...carpetMatProps} />
+        <Edges threshold={34} color={xray ? '#38bdf8' : carpetMeta.edge} />
+      </mesh>
+      <mesh geometry={windowCollarGeom} castShadow={!xray} receiveShadow={!xray}>
+        <meshStandardMaterial {...carpetMatProps} />
+        <Edges threshold={36} color={xray ? '#38bdf8' : carpetMeta.edge} />
+      </mesh>
+      <mesh geometry={recessDishGeom}>
+        <meshStandardMaterial {...carpetMatProps} color={recessRimColor} />
+      </mesh>
+
+      {/* Rounded 6 mm lower insert panel upholstered in the same stretch-carpet material */}
+      <mesh geometry={lowerPlyGeom} castShadow={!xray} receiveShadow={!xray}>
+        <meshStandardMaterial {...carpetMatProps} />
+        <Edges threshold={28} color={xray ? '#38bdf8' : carpetMeta.edge} />
+      </mesh>
+      {bolts.map(([bx, by], i) => (
+        <RivnutBolt
+          key={i}
+          position={[bx, by, -0.0255]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          xray={xray}
+        />
+      ))}
     </group>
   );
 }
