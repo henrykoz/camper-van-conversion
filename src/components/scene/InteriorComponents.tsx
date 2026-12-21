@@ -16,6 +16,7 @@ import {
 } from './PlyLining';
 import { getFloorHeightM } from './CargoFloor';
 import { HangingBunk } from './HangingBunk';
+import { SleepAreaDivider } from './SleepAreaDivider';
 
 interface ItemProps {
   item: CamperComponent;
@@ -728,14 +729,33 @@ function BoxioToiletUnit({
 function ComponentMesh({ item, selected, hovered, floorY, plyTexture, onSelect, onHover }: ItemProps) {
   const w = mm(item.dimensions.width);
   const d = mm(item.dimensions.depth);
-  const h = mm(item.dimensions.height);
 
   // Position: x = center, y = bottom off floor, z = front edge from bulkhead
   const cx = mm(item.position.x);
-  const cy = mm(item.position.y) + h / 2;
   const cz = mm(item.position.z) + d / 2;
   // Direction facing the central aisle (+1 when item is on left -X, -1 when on right +X)
   const inwardSign = cx < 0 ? 1 : -1;
+  const floorVariant = useVanStore((s) => s.floorVariant);
+  const showCeilingLining = useVanStore((s) => s.showCeilingLining);
+  const specs = ESPRINTER_L2H2_SPECS[floorVariant];
+  const wallTaper = mm(specs.maxWidth - specs.roofWidth) / 2;
+
+  // Stretch overhead cabinets & bungee racks upward so they meet the lined ceiling underside cleanly
+  const isUpperCab = item.visualType === 'overheadCabinet' || item.visualType === 'bungeeRack';
+  const h = useMemo(() => {
+    const baseH = mm(item.dimensions.height);
+    if (!isUpperCab) return baseH;
+    const H = mm(specs.interiorHeight);
+    const panelHalf = (mm(specs.roofWidth) - 0.02) / 2;
+    const frontWorldX = cx + inwardSign * (w / 2);
+    const uCab = Math.max(-1, Math.min(1, frontWorldX / panelHalf));
+    const archYCab = 0.035 * (1 - 0.35 * uCab * uCab);
+    const ceilingAtCab = H + 0.02 + archYCab - (showCeilingLining ? 0.04 : 0.008);
+    const yBotWorld = mm(item.position.y) + floorY;
+    return Math.max(baseH, ceilingAtCab - yBotWorld);
+  }, [isUpperCab, item.dimensions.height, item.position.y, specs.interiorHeight, specs.roofWidth, cx, inwardSign, w, showCeilingLining, floorY]);
+
+  const cy = mm(item.position.y) + h / 2;
   const bedExpanded = useVanStore((s) => s.bedExpanded);
   const toiletSlidOut = useVanStore((s) => s.toiletSlidOut);
   const layoutPreset = useVanStore((s) => s.layoutPreset);
@@ -763,29 +783,26 @@ function ComponentMesh({ item, selected, hovered, floorY, plyTexture, onSelect, 
   const plinthHeight = rearPod ? mm(arch.height + 30) : 0;
   const plinthWidth = Math.min(w - 0.02, mm(arch.betweenWidth) / 2 - Math.abs(cx) + w / 2 - 0.04);
 
-  const floorVariant = useVanStore((s) => s.floorVariant);
-  const specs = ESPRINTER_L2H2_SPECS[floorVariant];
-  const wallTaper = mm(specs.maxWidth - specs.roofWidth) / 2;
   const upperWallLean = useMemo(() => {
-    if (item.visualType !== 'overheadCabinet' && item.visualType !== 'bungeeRack') return 0;
-    const yBot = mm(item.position.y);
-    const yTop = yBot + mm(item.dimensions.height);
+    if (!isUpperCab) return 0;
+    const yBot = mm(item.position.y) + floorY;
+    const yTop = yBot + h;
     const H = mm(specs.interiorHeight);
     return Math.max(0, wallInwardAt(yTop, H, wallTaper) - wallInwardAt(yBot, H, wallTaper));
-  }, [item.visualType, item.position.y, item.dimensions.height, specs.interiorHeight, wallTaper]);
+  }, [isUpperCab, item.position.y, floorY, h, specs.interiorHeight, wallTaper]);
   const taperedCarcassGeom = useMemo(
     () =>
       item.visualType === 'overheadCabinet'
-        ? createTaperedCabinetGeometry(mm(item.dimensions.width), mm(item.dimensions.height), upperWallLean, mm(item.dimensions.depth), inwardSign)
+        ? createTaperedCabinetGeometry(w, h, upperWallLean, d, inwardSign)
         : null,
-    [item.visualType, item.dimensions.width, item.dimensions.height, item.dimensions.depth, upperWallLean, inwardSign],
+    [item.visualType, w, h, d, upperWallLean, inwardSign],
   );
   const taperedSideGeom = useMemo(
     () =>
       item.visualType === 'bungeeRack'
-        ? createTaperedCabinetGeometry(mm(item.dimensions.width), mm(item.dimensions.height) - 0.018, upperWallLean, 0.018, inwardSign)
+        ? createTaperedCabinetGeometry(w, h - 0.018, upperWallLean, 0.018, inwardSign)
         : null,
-    [item.visualType, item.dimensions.width, item.dimensions.height, upperWallLean, inwardSign],
+    [item.visualType, w, h, upperWallLean, inwardSign],
   );
 
   const edgeColor = selected ? '#38bdf8' : hovered ? '#93c5fd' : '#1e293b';
@@ -1670,6 +1687,7 @@ export function InteriorComponents() {
           />
         ))}
       <HangingBunk floorY={floorY} />
+      <SleepAreaDivider floorY={floorY} />
     </group>
   );
 }

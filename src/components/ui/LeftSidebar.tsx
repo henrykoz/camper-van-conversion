@@ -144,6 +144,10 @@ export function LeftSidebar() {
     setShowHangingBunk,
     bunkFrameFinish,
     setBunkFrameFinish,
+    showSleepDivider,
+    setShowSleepDivider,
+    sleepCurtainsOpen,
+    setSleepCurtainsOpen,
     floorVariant,
     plyFinish,
     setPlyFinish,
@@ -685,6 +689,31 @@ export function LeftSidebar() {
               onChange={(v) => setCabCurtainsOpen(v === 'open')}
             />
           )}
+          {layoutPreset === 'lengthwise-twin' && (
+            <>
+              <SegmentedRow
+                label="Area Divider"
+                options={[
+                  { id: 'on', label: 'On' },
+                  { id: 'off', label: 'Off' },
+                ]}
+                value={showSleepDivider ? 'on' : 'off'}
+                onChange={(v) => setShowSleepDivider(v === 'on')}
+              />
+              {showSleepDivider && (
+                <SegmentedRow
+                  label="Area Curtains"
+                  options={[
+                    { id: 'open', label: 'Open' },
+                    { id: 'closed', label: 'Closed' },
+                  ]}
+                  value={sleepCurtainsOpen ? 'open' : 'closed'}
+                  onChange={(v) => setSleepCurtainsOpen(v === 'open')}
+                />
+              )}
+            </>
+          )}
+
           <SegmentedRow
             label="Drive Side"
             options={[

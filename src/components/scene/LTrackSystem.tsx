@@ -28,9 +28,10 @@ export const LTRACK_FINISH_META: Record<
 
 export const LTRACK_WIDTH = 0.036; // 36 mm wide standard flanged airline L-track
 export const LTRACK_THICK = 0.01; // 10 mm profile depth
-export const CEILING_LTRACK_X = 0.36; // ±360 mm — cleanly flanks the 312 mm Le Mans roof fans
+export const CEILING_LTRACK_X = 0.45; // ±450 mm — aligned with top front edge of overhead cabinets (±449 mm)
 export const FLOOR_LTRACK_XS = [-0.52, -0.22, 0.22, 0.52]; // outer furniture + inner aisle rails
-export const WALL_H_LTRACK_YS = [0.42, 0.96, 1.52]; // lower, mid (below window), upper rail heights (m)
+// Horizontal wall rails (m): lower, mid (below window), cabinet bottom back, and just below ceiling
+export const WALL_H_LTRACK_YS = [0.42, 0.96, 1.56];
 
 /**
  * Procedural scalloped / keyhole airline L-track texture.
@@ -121,84 +122,6 @@ function StraightRailZ({
       <boxGeometry args={[LTRACK_WIDTH, LTRACK_THICK, length]} />
       <meshStandardMaterial {...matProps} />
     </mesh>
-  );
-}
-
-/** Vertical wall L-track rail contoured to follow the Sprinter inner tumblehome wall. */
-function ContouredWallRail({
-  sideSign,
-  wallX,
-  z,
-  yStart,
-  yEnd,
-  height,
-  taper,
-  inwardOffset,
-  finish,
-  baseTex,
-}: {
-  sideSign: 1 | -1;
-  wallX: number;
-  z: number;
-  yStart: number;
-  yEnd: number;
-  height: number;
-  taper: number;
-  inwardOffset: number;
-  finish: LTrackFinish;
-  baseTex: THREE.CanvasTexture;
-}) {
-  const segments = useMemo(() => {
-    const segCount = Math.max(2, Math.round((yEnd - yStart) / 0.18));
-    const out: {
-      pos: [number, number, number];
-      rotZ: number;
-      len: number;
-    }[] = [];
-    for (let i = 0; i < segCount; i++) {
-      const y0 = yStart + ((yEnd - yStart) * i) / segCount;
-      const y1 = yStart + ((yEnd - yStart) * (i + 1)) / segCount;
-      const in0 = wallInwardAt(Math.max(0, y0), height, taper);
-      const in1 = wallInwardAt(Math.max(0, y1), height, taper);
-      const x0 = wallX - sideSign * (in0 + inwardOffset);
-      const x1 = wallX - sideSign * (in1 + inwardOffset);
-      const dy = y1 - y0;
-      const dx = x1 - x0;
-      const len = Math.hypot(dx, dy);
-      const rotZ = -Math.atan2(dx, dy);
-      out.push({
-        pos: [(x0 + x1) / 2, (y0 + y1) / 2, z],
-        rotZ,
-        len: len + 0.002,
-      });
-    }
-    return out;
-  }, [sideSign, wallX, z, yStart, yEnd, height, taper, inwardOffset]);
-
-  const meta = LTRACK_FINISH_META[finish];
-  const tex = useMemo(() => {
-    const t = baseTex.clone();
-    t.needsUpdate = true;
-    t.repeat.set(1, 1);
-    return t;
-  }, [baseTex]);
-
-  if (yEnd - yStart < 0.06) return null;
-
-  return (
-    <group>
-      {segments.map((s, idx) => (
-        <mesh key={idx} position={s.pos} rotation={[0, 0, s.rotZ]} castShadow>
-          <boxGeometry args={[LTRACK_THICK, s.len, LTRACK_WIDTH]} />
-          <meshStandardMaterial
-            map={tex}
-            color={meta.color}
-            metalness={meta.metalness}
-            roughness={meta.roughness}
-          />
-        </mesh>
-      ))}
-    </group>
   );
 }
 
@@ -305,7 +228,7 @@ export function LTrackSystem({
         </group>
       )}
 
-      {/* WALL L-TRACKS (vertical rib tracks + 3 horizontal tiers, contoured to Sprinter wall) */}
+      {/* WALL L-TRACKS (horizontal tiers only, including top rail slightly below ceiling for cabinets) */}
       {showWalls && (
         <group name="l-track-walls">
           {([-1, 1] as const).map((sideSign) => {
@@ -322,40 +245,13 @@ export function LTrackSystem({
               ? [[doorStart - 0.02, doorStart + doorWidth + 0.02]]
               : [];
 
-            // Vertical tracks along each structural rib
-            const activeRibs = ribs.filter(
-              (rz) =>
-                !isDoorSide || rz < doorStart - 0.03 || rz > doorStart + doorWidth + 0.03,
-            );
+            // Horizontal rails: lower, mid, cabinet bottom, + top rail just below ceiling
+            const wallRailYs = [...WALL_H_LTRACK_YS, height - 0.13];
 
             return (
               <group key={`wall-tracks-${sideSign}`}>
-                {/* Vertical tracks */}
-                {activeRibs.map((rz) => {
-                  const winCutouts: [number, number][] = sideWindows
-                    .filter((w) => Math.abs(w.z - rz) < w.length / 2 + 0.02)
-                    .map((w) => [w.y - w.height / 2 - 0.02, w.y + w.height / 2 + 0.02]);
-                  const ySpans = splitSpan(floorY + 0.04, height - 0.04, winCutouts);
-                  return ySpans.map(([y0, y1], i) => (
-                    <ContouredWallRail
-                      key={`v-${sideSign}-${rz}-${i}`}
-                      sideSign={sideSign}
-                      wallX={wallX}
-                      z={rz}
-                      yStart={y0}
-                      yEnd={y1}
-                      height={height}
-                      taper={taper}
-                      inwardOffset={wallInwardOffset}
-                      finish={finish}
-                      baseTex={baseTex}
-                    />
-                  ));
-                })}
-
-                {/* Horizontal tracks */}
-                {WALL_H_LTRACK_YS.map((rawY) => {
-                  const y = rawY + (rawY < 0.8 ? floorY : 0);
+                {wallRailYs.map((rawY) => {
+                  const y = rawY === height - 0.13 ? rawY : rawY + floorY;
                   const winCutouts: [number, number][] = sideWindows
                     .filter((w) => Math.abs(w.y - y) < w.height / 2 + 0.03)
                     .map((w) => [w.z - w.length / 2 - 0.02, w.z + w.length / 2 + 0.02]);
@@ -364,7 +260,7 @@ export function LTrackSystem({
                   const x = wallX - sideSign * (inward + wallInwardOffset);
                   return zSpans.map(([z0, z1], i) => (
                     <StraightRailZ
-                      key={`h-${sideSign}-${rawY}-${i}`}
+                      key={`h-${sideSign}-${rawY.toFixed(2)}-${i}`}
                       position={[x, y, (z0 + z1) / 2]}
                       length={z1 - z0}
                       finish={finish}

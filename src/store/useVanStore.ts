@@ -99,6 +99,8 @@ interface VanState {
   lTrackCeiling: boolean;
   showHangingBunk: boolean;
   bunkFrameFinish: BunkFrameFinish;
+  showSleepDivider: boolean;
+  sleepCurtainsOpen: boolean;
   plyFinish: PlyFinish;
   benchPlyFinish: PlyFinish;
   wallMaterial: LiningMaterial;
@@ -156,6 +158,8 @@ interface VanState {
   setLTrackCeiling: (show: boolean) => void;
   setShowHangingBunk: (show: boolean) => void;
   setBunkFrameFinish: (finish: BunkFrameFinish) => void;
+  setShowSleepDivider: (show: boolean) => void;
+  setSleepCurtainsOpen: (open: boolean) => void;
   setPlyFinish: (finish: PlyFinish) => void;
   setBenchPlyFinish: (finish: PlyFinish) => void;
   setWallMaterial: (mat: LiningMaterial) => void;
@@ -216,6 +220,8 @@ export const useVanStore = create<VanState>((set) => ({
   lTrackCeiling: true,
   showHangingBunk: true,
   bunkFrameFinish: 'black',
+  showSleepDivider: true,
+  sleepCurtainsOpen: true,
   plyFinish: 'natural',
   benchPlyFinish: 'natural',
   wallMaterial: 'ply',
@@ -295,6 +301,8 @@ export const useVanStore = create<VanState>((set) => ({
   setLTrackCeiling: (lTrackCeiling) => set({ lTrackCeiling }),
   setShowHangingBunk: (showHangingBunk) => set({ showHangingBunk }),
   setBunkFrameFinish: (bunkFrameFinish) => set({ bunkFrameFinish }),
+  setShowSleepDivider: (showSleepDivider) => set({ showSleepDivider }),
+  setSleepCurtainsOpen: (sleepCurtainsOpen) => set({ sleepCurtainsOpen }),
   setPlyFinish: (plyFinish) => set({ plyFinish }),
   setBenchPlyFinish: (benchPlyFinish) => set({ benchPlyFinish }),
   setWallMaterial: (wallMaterial) => set({ wallMaterial }),
