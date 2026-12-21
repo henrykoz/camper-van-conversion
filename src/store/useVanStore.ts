@@ -14,6 +14,7 @@ import type {
 } from '../components/scene/CargoFloor';
 import type { LTrackFinish } from '../components/scene/LTrackSystem';
 import type { BunkFrameFinish } from '../components/scene/HangingBunk';
+import type { PeoplePose } from '../components/scene/ScalePeople';
 import {
   CamperComponent,
   LAYOUT_PRESETS,
@@ -98,9 +99,11 @@ interface VanState {
   lTrackWalls: boolean;
   lTrackCeiling: boolean;
   showHangingBunk: boolean;
+  hangingBunkFolded: boolean;
   bunkFrameFinish: BunkFrameFinish;
   showSleepDivider: boolean;
   sleepCurtainsOpen: boolean;
+  peoplePose: PeoplePose;
   plyFinish: PlyFinish;
   benchPlyFinish: PlyFinish;
   wallMaterial: LiningMaterial;
@@ -157,9 +160,11 @@ interface VanState {
   setLTrackWalls: (show: boolean) => void;
   setLTrackCeiling: (show: boolean) => void;
   setShowHangingBunk: (show: boolean) => void;
+  setHangingBunkFolded: (folded: boolean) => void;
   setBunkFrameFinish: (finish: BunkFrameFinish) => void;
   setShowSleepDivider: (show: boolean) => void;
   setSleepCurtainsOpen: (open: boolean) => void;
+  setPeoplePose: (pose: PeoplePose) => void;
   setPlyFinish: (finish: PlyFinish) => void;
   setBenchPlyFinish: (finish: PlyFinish) => void;
   setWallMaterial: (mat: LiningMaterial) => void;
@@ -219,9 +224,11 @@ export const useVanStore = create<VanState>((set) => ({
   lTrackWalls: true,
   lTrackCeiling: true,
   showHangingBunk: true,
+  hangingBunkFolded: false,
   bunkFrameFinish: 'black',
   showSleepDivider: true,
   sleepCurtainsOpen: true,
+  peoplePose: 'off',
   plyFinish: 'natural',
   benchPlyFinish: 'natural',
   wallMaterial: 'ply',
@@ -300,9 +307,11 @@ export const useVanStore = create<VanState>((set) => ({
   setLTrackWalls: (lTrackWalls) => set({ lTrackWalls }),
   setLTrackCeiling: (lTrackCeiling) => set({ lTrackCeiling }),
   setShowHangingBunk: (showHangingBunk) => set({ showHangingBunk }),
+  setHangingBunkFolded: (hangingBunkFolded) => set({ hangingBunkFolded }),
   setBunkFrameFinish: (bunkFrameFinish) => set({ bunkFrameFinish }),
   setShowSleepDivider: (showSleepDivider) => set({ showSleepDivider }),
   setSleepCurtainsOpen: (sleepCurtainsOpen) => set({ sleepCurtainsOpen }),
+  setPeoplePose: (peoplePose) => set({ peoplePose }),
   setPlyFinish: (plyFinish) => set({ plyFinish }),
   setBenchPlyFinish: (benchPlyFinish) => set({ benchPlyFinish }),
   setWallMaterial: (wallMaterial) => set({ wallMaterial }),

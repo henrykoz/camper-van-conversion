@@ -161,7 +161,7 @@ export interface LTrackSystemProps {
   doorStart: number;
   doorWidth: number;
   windows: WindowOpening[];
-  rearWindowSide?: 'left' | 'right';
+  rearWindowSide?: 'left' | 'right' | 'both';
   finish: LTrackFinish;
   showFloor: boolean;
   showWalls: boolean;
@@ -237,6 +237,7 @@ export function LTrackSystem({
               (slidingDoorSide === 'left' && sideSign === -1) ||
               (slidingDoorSide === 'right' && sideSign === 1);
             const hasRearWindow =
+              rearWindowSide === 'both' ||
               (rearWindowSide === 'left' && sideSign === -1) ||
               (rearWindowSide === 'right' && sideSign === 1);
             const sideWindows = hasRearWindow ? windows : windows.filter((w) => w.z < 1.8);

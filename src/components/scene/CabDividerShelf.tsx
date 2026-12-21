@@ -61,8 +61,8 @@ export function CabDividerShelf({ halfW, height, taper }: CabDividerShelfProps) 
   const outerW = halfW - 0.01;
   const steps = 12;
 
-  // Shelf opening (rounded rectangle centered above the cab walk-through)
-  const openW = Math.min(0.98, (outerW - wallInwardAt(shelfBottomY + 0.15, height, taper) - lip) * 2 - 0.06);
+  // Shelf opening (narrowed to 780 mm so bungee cord & grommets clear the kitchen overhead cabinet at ±449 mm)
+  const openW = Math.min(0.78, (outerW - wallInwardAt(shelfBottomY + 0.15, height, taper) - lip) * 2 - 0.06);
   const openH = Math.min(0.21, topY - shelfBottomY - 0.08);
   const openCenterY = shelfBottomY + 0.04 + openH / 2;
   const openR = 0.045;

@@ -33,7 +33,7 @@ import { LTrackSystem } from './LTrackSystem';
 const LARGE_STAMP = { z: 0.85, y: 1.32, length: 1.05, height: 0.52 };
 const SMALL_STAMP = {
   z: 2.75,
-  y: 1.28,
+  y: 1.36,
   length: 0.8,
   height: 0.27,
   slider: { length: 0.355, height: 0.151 },
@@ -1962,6 +1962,7 @@ function SideWall({
                     position={[-sideSign * 0.012, 0.45, doorWidth / 2]}
                     rotation={[0, -sideSign * (Math.PI / 2), 0]}
                     finish={plyFinish}
+                    wallMaterial={wallMaterial}
                     mode={mode}
                     texture={plyTexture}
                   />
@@ -2093,6 +2094,7 @@ function SideWall({
           hasSlidingDoor={hasSlidingDoor}
           doorStart={doorStart}
           doorWidth={doorWidth}
+          doorHeight={doorHeight}
           windows={[
             { z: LARGE_STAMP.z, y: 1.26, length: 0.98, height: 0.44 },
             ...(showRearCargoWindow ? [SMALL_STAMP] : []),
@@ -2703,6 +2705,7 @@ export function ESprinterShell() {
             { z: LARGE_STAMP.z, y: 1.26, length: 0.98, height: 0.44 },
             SMALL_STAMP,
           ]}
+          rearWindowSide="both"
           finish={lTrackFinish}
           showFloor={lTrackFloor}
           showWalls={lTrackWalls}
@@ -2766,7 +2769,7 @@ export function ESprinterShell() {
         plyFinish={plyFinish}
         wallMaterial={wallMaterial}
         plyTexture={plyTexture}
-        showRearCargoWindow={false}
+        showRearCargoWindow={true}
       />
 
       {/* RIGHT SIDE WALL */}

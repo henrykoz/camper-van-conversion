@@ -648,6 +648,7 @@ interface WallPlyLiningProps {
   hasSlidingDoor: boolean;
   doorStart: number;
   doorWidth: number;
+  doorHeight?: number;
   windows: WindowOpening[];
   showPlyLining: boolean;
   showInsulation: boolean;
@@ -666,6 +667,7 @@ export function WallPlyLining({
   hasSlidingDoor,
   doorStart,
   doorWidth,
+  doorHeight = 1.818,
   windows,
   showPlyLining,
   showInsulation,
@@ -744,8 +746,31 @@ export function WallPlyLining({
         });
       }
     }
+
+    // Header strip above the sliding door opening so the upper side wall has no gap
+    if (hasSlidingDoor && doorHeight < height - 0.01) {
+      out.push({
+        key: 'sliding-door-header',
+        yBot: doorHeight,
+        yTop: height,
+        boltYs: [],
+        ribZsInside: [],
+        geom: createTierWallSheet(
+          0.0,
+          doorStart + doorWidth + 0.005,
+          doorHeight,
+          height,
+          height,
+          taper,
+          PLY_OFFSET,
+          PLY_T,
+          sideSign,
+          [],
+        ),
+      });
+    }
     return out;
-  }, [showPlyLining, panelSpans, tiers, ribs, windows, height, taper, sideSign]);
+  }, [showPlyLining, panelSpans, tiers, ribs, windows, height, taper, sideSign, hasSlidingDoor, doorStart, doorWidth, doorHeight]);
 
   const insulationPanels = useMemo(() => {
     if (!showInsulation) return [];
@@ -779,8 +804,26 @@ export function WallPlyLining({
         });
       }
     }
+    // Header insulation strip above the sliding door opening
+    if (hasSlidingDoor && doorHeight < height - 0.02) {
+      out.push({
+        key: 'ins-sliding-door-header',
+        geom: createTierWallSheet(
+          0.01,
+          doorStart + doorWidth - 0.005,
+          doorHeight + 0.005,
+          height - 0.01,
+          height,
+          taper,
+          0.0,
+          INSULATION_T,
+          sideSign,
+          [],
+        ),
+      });
+    }
     return out;
-  }, [showInsulation, panelSpans, tiers, windows, height, taper, sideSign]);
+  }, [showInsulation, panelSpans, tiers, windows, height, taper, sideSign, hasSlidingDoor, doorStart, doorWidth, doorHeight]);
 
   const midTier = tiers[1];
   const windowTrims = useMemo(
@@ -1478,6 +1521,7 @@ export function DoorPlyCard({
   position,
   rotation,
   finish,
+  wallMaterial = 'ply',
   mode,
   texture,
 }: {
@@ -1486,13 +1530,38 @@ export function DoorPlyCard({
   position: [number, number, number];
   rotation: [number, number, number];
   finish: PlyFinish;
+  wallMaterial?: LiningMaterial;
   mode: ShellVisibilityMode;
   texture: THREE.CanvasTexture;
 }) {
   const xray = mode === 'xray';
-  const meta = PLY_FINISH_META[finish];
-  const insetX = width / 2 - 0.025;
-  const insetY = height / 2 - 0.025;
+  const carpetTex = useUpholsteryTexture();
+  const slatTex = useSlattedTexture();
+  const { edgeColor, props: matProps } = buildLiningMatProps(
+    wallMaterial,
+    finish,
+    xray,
+    texture,
+    carpetTex,
+    slatTex,
+  );
+  const panelGeom = useMemo(() => {
+    const s = new THREE.Shape();
+    traceRoundedRect(s, 0, 0, width, height, Math.min(0.065, width * 0.12, height * 0.12));
+    const g = new THREE.ExtrudeGeometry(s, {
+      depth: PLY_T,
+      bevelEnabled: true,
+      bevelThickness: 0.002,
+      bevelSize: 0.002,
+      bevelSegments: 2,
+      curveSegments: 12,
+    });
+    g.translate(0, 0, -PLY_T / 2);
+    g.computeVertexNormals();
+    return g;
+  }, [width, height]);
+  const insetX = width / 2 - 0.055;
+  const insetY = height / 2 - 0.055;
   const bolts: [number, number][] = [
     [-insetX, -insetY],
     [0, -insetY],
@@ -1504,18 +1573,9 @@ export function DoorPlyCard({
 
   return (
     <group position={position} rotation={rotation}>
-      <mesh castShadow={!xray} receiveShadow={!xray}>
-        <boxGeometry args={[width, height, PLY_T]} />
-        <meshStandardMaterial
-          map={xray ? undefined : texture}
-          color={xray ? meta.color : meta.tint}
-          roughness={meta.roughness}
-          metalness={0.02}
-          transparent={xray}
-          opacity={xray ? 0.2 : 1}
-          depthWrite={!xray}
-        />
-        <Edges threshold={20} color={xray ? '#38bdf8' : '#785a32'} />
+      <mesh geometry={panelGeom} castShadow={!xray} receiveShadow={!xray}>
+        <meshStandardMaterial {...matProps} />
+        <Edges threshold={30} color={edgeColor} />
       </mesh>
       {bolts.map(([bx, by], i) => (
         <RivnutBolt

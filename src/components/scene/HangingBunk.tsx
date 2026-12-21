@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
 import { Edges, RoundedBox } from '@react-three/drei';
 import { ESPRINTER_L2H2_SPECS, mm, wallInwardAt } from '../../data/vanSpecs';
 import { useVanStore } from '../../store/useVanStore';
@@ -97,7 +98,10 @@ export const BUNK_FRAME_META: Record<
  */
 export function HangingBunk({ floorY }: { floorY: number }) {
   const {
+    layoutPreset,
+    driveSide,
     showHangingBunk,
+    hangingBunkFolded,
     bunkFrameFinish,
     floorVariant,
     cushionMaterial,
@@ -105,8 +109,7 @@ export function HangingBunk({ floorY }: { floorY: number }) {
     showWallLining,
   } = useVanStore();
   const carpetTex = useUpholsteryTexture();
-
-  if (!showHangingBunk) return null;
+  const pivotRef = useRef<THREE.Group>(null);
 
   const specs = ESPRINTER_L2H2_SPECS[floorVariant];
   const W = mm(specs.maxWidth);
@@ -116,8 +119,12 @@ export function HangingBunk({ floorY }: { floorY: number }) {
   const taper = (W - roofW) / 2;
   const crownH = 0.035;
 
-  // Mount on the left rear wall (the side without the rear cargo window)
-  const sideSign: 1 | -1 = -1;
+  // Layout placement:
+  // - transverse: hidden completely
+  // - front-lounge: above the main L-sofa side wall (opposite the sliding door), z = 80..1,930 mm
+  // - lengthwise-twin: left rear wall (side without rear cargo window), z = 1,475..3,325 mm
+  const isFrontLounge = layoutPreset === 'front-lounge';
+  const sideSign: 1 | -1 = isFrontLounge ? (driveSide === 'RHD' ? 1 : -1) : -1;
   const wallInwardOffset = showWallLining ? 0.056 : 0.044;
 
   // Bunk dimensions: 1,850 mm long × 660 mm wide, slim 46 mm frame + 90 mm mattress
@@ -125,12 +132,42 @@ export function HangingBunk({ floorY }: { floorY: number }) {
   const bunkW = 0.66;
   const frameH = 0.046;
   const mattressH = 0.09;
-  const bunkY = 1.0; // bottom of bunk frame above finished floor (clear view out the VanPimps 800×270 window)
-  const bunkCenterZ = 2.4; // spans z = 1,475 mm to 3,325 mm (50 mm clear of rear doors)
+  const bunkY = 1.0; // bottom of bunk frame above finished floor
+  const bunkCenterZ = isFrontLounge ? 1.005 : 2.4;
 
-  const wallFaceX = sideSign * (halfW - wallInwardAt(bunkY + floorY, H, taper) - wallInwardOffset);
-  const bunkCenterX = wallFaceX - sideSign * (bunkW / 2 + 0.008);
-  const aisleEdgeX = bunkCenterX - sideSign * (bunkW / 2 - 0.02);
+  // Slight inward angle so folded bunk hugs the upper Sprinter wall tumblehome cleanly
+  const hingeY = bunkY + frameH / 2;
+  const wallInAtHinge = wallInwardAt(hingeY + floorY, H, taper);
+  const wallInAtFoldedTop = wallInwardAt(Math.min(H, hingeY + bunkW + floorY), H, taper);
+  const wallLeanRad = Math.atan2(wallInAtFoldedTop - wallInAtHinge, bunkW);
+  const foldedAngle = -sideSign * (Math.PI / 2 - wallLeanRad);
+  const targetAngle = hangingBunkFolded ? foldedAngle : 0;
+
+  // On left wall (sideSign = -1), hinge sits just inside the wall face; bunk extends +X into aisle
+  const wallFaceX = sideSign * (halfW - wallInAtHinge - wallInwardOffset);
+  // Shift the pivot inward when folded so the 90 mm mattress stays strictly inside the van wall
+  const foldedPivotX = wallFaceX - sideSign * (mattressH + frameH / 2 + 0.016);
+  const targetPivotX = hangingBunkFolded ? foldedPivotX : wallFaceX;
+
+  useFrame((_, delta) => {
+    if (!pivotRef.current) return;
+    const speed = Math.min(1, delta * 8);
+    pivotRef.current.rotation.z = THREE.MathUtils.lerp(
+      pivotRef.current.rotation.z,
+      targetAngle,
+      speed,
+    );
+    pivotRef.current.position.x = THREE.MathUtils.lerp(
+      pivotRef.current.position.x,
+      targetPivotX,
+      speed,
+    );
+  });
+
+  if (layoutPreset === 'transverse' || !showHangingBunk) return null;
+
+  const localFrameCenterX = -sideSign * (bunkW / 2 + 0.008);
+  const aisleEdgeX = wallFaceX - sideSign * (bunkW - 0.02);
 
   // Ceiling L-track anchor height (shifted into floorY-relative local coordinates)
   const panelHalf = (roofW - 0.02) / 2;
@@ -146,44 +183,51 @@ export function HangingBunk({ floorY }: { floorY: number }) {
 
   return (
     <group name="hanging-bunk-bed">
-      {/* Rigid modular perimeter frame */}
-      <RoundedBox
-        args={[bunkW, frameH, bunkLen]}
-        radius={0.012}
-        smoothness={2}
-        position={[bunkCenterX, bunkY + frameH / 2, bunkCenterZ]}
-        castShadow
-        receiveShadow
+      {/* Wall-side hinge pivot: smoothly folds bunk UP flush inside the van wall */}
+      <group
+        ref={pivotRef}
+        position={[targetPivotX, hingeY, 0]}
+        rotation={[0, 0, targetAngle]}
       >
-        <meshStandardMaterial
-          color={frameMeta.color}
-          metalness={frameMeta.metalness}
-          roughness={frameMeta.roughness}
-        />
-        <Edges threshold={25} color={frameMeta.edgeColor} />
-      </RoundedBox>
+        {/* Rigid modular perimeter frame */}
+        <RoundedBox
+          args={[bunkW, frameH, bunkLen]}
+          radius={0.012}
+          smoothness={2}
+          position={[localFrameCenterX, 0, bunkCenterZ]}
+          castShadow
+          receiveShadow
+        >
+          <meshStandardMaterial
+            color={frameMeta.color}
+            metalness={frameMeta.metalness}
+            roughness={frameMeta.roughness}
+          />
+          <Edges threshold={25} color={frameMeta.edgeColor} />
+        </RoundedBox>
 
-      {/* High-density mattress */}
-      <RoundedBox
-        args={[bunkW - 0.024, mattressH, bunkLen - 0.024]}
-        radius={0.02}
-        smoothness={3}
-        position={[bunkCenterX, bunkY + frameH + mattressH / 2, bunkCenterZ]}
-        castShadow
-        receiveShadow
-      >
-        <meshStandardMaterial
-          map={cushionMeta.textured ? carpetTex : undefined}
-          color={cushionMeta.color}
-          roughness={cushionMeta.roughness}
-        />
-      </RoundedBox>
+        {/* High-density mattress (faces the wall when folded up so only the sleek frame shows) */}
+        <RoundedBox
+          args={[bunkW - 0.024, mattressH, bunkLen - 0.024]}
+          radius={0.02}
+          smoothness={3}
+          position={[localFrameCenterX, frameH / 2 + mattressH / 2, bunkCenterZ]}
+          castShadow
+          receiveShadow
+        >
+          <meshStandardMaterial
+            map={cushionMeta.textured ? carpetTex : undefined}
+            color={cushionMeta.color}
+            roughness={cushionMeta.roughness}
+          />
+        </RoundedBox>
+      </group>
 
-      {/* Wall L-track mounting cleats */}
+      {/* Wall L-track mounting hinge cleats */}
       {[bunkCenterZ - bunkLen * 0.38, bunkCenterZ, bunkCenterZ + bunkLen * 0.38].map((kz, i) => (
         <mesh
           key={`cleat-${i}`}
-          position={[wallFaceX - sideSign * 0.018, bunkY + frameH / 2, kz]}
+          position={[wallFaceX - sideSign * 0.018, hingeY, kz]}
           castShadow
         >
           <boxGeometry args={[0.036, frameH + 0.02, 0.08]} />
@@ -191,14 +235,15 @@ export function HangingBunk({ floorY }: { floorY: number }) {
         </mesh>
       ))}
 
-      {/* Angled ceiling suspension straps hooked into the ceiling L-track */}
-      {strapZs.map((sz, i) => (
-        <SuspensionStrap
-          key={`strap-${i}`}
-          from={[aisleEdgeX, bunkY + frameH + 0.01, sz]}
-          to={[ceilTrackX, ceilingAnchorY, sz]}
-        />
-      ))}
+      {/* Angled ceiling suspension straps hooked into the ceiling L-track (hidden when folded) */}
+      {!hangingBunkFolded &&
+        strapZs.map((sz, i) => (
+          <SuspensionStrap
+            key={`strap-${i}`}
+            from={[aisleEdgeX, bunkY + frameH + 0.01, sz]}
+            to={[ceilTrackX, ceilingAnchorY, sz]}
+          />
+        ))}
     </group>
   );
 }

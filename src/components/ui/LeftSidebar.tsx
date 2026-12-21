@@ -27,6 +27,7 @@ import {
 } from '../scene/CargoFloor';
 import { LTRACK_FINISH_META, LTrackFinish } from '../scene/LTrackSystem';
 import { BUNK_FRAME_META, BunkFrameFinish } from '../scene/HangingBunk';
+import { PEOPLE_POSE_OPTIONS, PeoplePose } from '../scene/ScalePeople';
 import { ESPRINTER_L2H2_SPECS } from '../../data/vanSpecs';
 
 const LINING_OPTIONS: { id: LiningMaterial; label: string }[] = (
@@ -142,12 +143,16 @@ export function LeftSidebar() {
     setLTrackCeiling,
     showHangingBunk,
     setShowHangingBunk,
+    hangingBunkFolded,
+    setHangingBunkFolded,
     bunkFrameFinish,
     setBunkFrameFinish,
     showSleepDivider,
     setShowSleepDivider,
     sleepCurtainsOpen,
     setSleepCurtainsOpen,
+    peoplePose,
+    setPeoplePose,
     floorVariant,
     plyFinish,
     setPlyFinish,
@@ -555,39 +560,54 @@ export function LeftSidebar() {
             </div>
           )}
 
-          <SegmentedRow
-            label="Hanging Bunk Bed"
-            options={[
-              { id: 'on', label: 'On' },
-              { id: 'off', label: 'Off' },
-            ]}
-            value={showHangingBunk ? 'on' : 'off'}
-            onChange={(v) => setShowHangingBunk(v === 'on')}
-          />
-          {showHangingBunk && (
-            <div className="space-y-1 rounded-lg bg-slate-950/40 p-2 ring-1 ring-slate-800/80">
-              <div className="text-[11px] text-slate-300">Bunk Frame</div>
-              <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-950/60 p-0.5 ring-1 ring-slate-800">
-                {(['black', 'aluminium', 'lime', 'ply'] as BunkFrameFinish[]).map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    onClick={() => setBunkFrameFinish(f)}
-                    className={`flex items-center justify-center gap-1.5 rounded-md py-1 text-[10px] font-medium transition-colors ${
-                      bunkFrameFinish === f
-                        ? 'bg-slate-800 text-sky-300'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/25"
-                      style={{ backgroundColor: BUNK_FRAME_META[f].color }}
-                    />
-                    <span>{BUNK_FRAME_META[f].label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
+          {layoutPreset !== 'transverse' && (
+            <>
+              <SegmentedRow
+                label="Hanging Bunk Bed"
+                options={[
+                  { id: 'on', label: 'On' },
+                  { id: 'off', label: 'Off' },
+                ]}
+                value={showHangingBunk ? 'on' : 'off'}
+                onChange={(v) => setShowHangingBunk(v === 'on')}
+              />
+              {showHangingBunk && (
+                <div className="space-y-1.5 rounded-lg bg-slate-950/40 p-2 ring-1 ring-slate-800/80">
+                  <SegmentedRow
+                    label="Bunk Position"
+                    options={[
+                      { id: 'open', label: 'Open' },
+                      { id: 'folded', label: 'Folded' },
+                    ]}
+                    value={hangingBunkFolded ? 'folded' : 'open'}
+                    onChange={(v) => setHangingBunkFolded(v === 'folded')}
+                  />
+                  <div className="space-y-1">
+                    <div className="text-[11px] text-slate-300">Bunk Frame</div>
+                    <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-950/60 p-0.5 ring-1 ring-slate-800">
+                      {(['black', 'aluminium', 'lime', 'ply'] as BunkFrameFinish[]).map((f) => (
+                        <button
+                          key={f}
+                          type="button"
+                          onClick={() => setBunkFrameFinish(f)}
+                          className={`flex items-center justify-center gap-1.5 rounded-md py-1 text-[10px] font-medium transition-colors ${
+                            bunkFrameFinish === f
+                              ? 'bg-slate-800 text-sky-300'
+                              : 'text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/25"
+                            style={{ backgroundColor: BUNK_FRAME_META[f].color }}
+                          />
+                          <span>{BUNK_FRAME_META[f].label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
           <SegmentedRow<PlyFinish>
@@ -712,6 +732,15 @@ export function LeftSidebar() {
                 />
               )}
             </>
+          )}
+
+          {(layoutPreset === 'lengthwise-twin' || layoutPreset === 'front-lounge') && (
+            <SegmentedRow<PeoplePose>
+              label="People (Scale)"
+              options={PEOPLE_POSE_OPTIONS}
+              value={peoplePose}
+              onChange={setPeoplePose}
+            />
           )}
 
           <SegmentedRow

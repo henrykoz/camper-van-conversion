@@ -9,20 +9,24 @@ import { FrontLounge, LagunTable, PedestalTable, TwinLoungeBench } from './Loung
 import {
   CUSHION_MATERIAL_META,
   KITCHEN_FINISH_META,
+  LINING_MATERIAL_META,
   PLY_FINISH_META,
   useMarinePlyTexture,
+  useSlattedTexture,
   useUpholsteryTexture,
   WORKTOP_FINISH_META,
 } from './PlyLining';
 import { getFloorHeightM } from './CargoFloor';
 import { HangingBunk } from './HangingBunk';
 import { SleepAreaDivider } from './SleepAreaDivider';
+import { ScalePeople } from './ScalePeople';
 
 interface ItemProps {
   item: CamperComponent;
   selected: boolean;
   hovered: boolean;
   floorY: number;
+  hideWorktop?: boolean;
   plyTexture: THREE.CanvasTexture;
   onSelect: (e: ThreeEvent<MouseEvent>) => void;
   onHover: (hovered: boolean) => void;
@@ -228,6 +232,123 @@ function WetRoomRearTopBand({
       <meshStandardMaterial {...material} />
       <Edges color={edgeColor} threshold={20} />
     </mesh>
+  );
+}
+
+/** Horizontal slab in XZ centered at (0, 0, 0) extruded vertically by `thickness` with an optional rounded hole. */
+function createSlabWithHoleGeometry(
+  width: number,
+  depth: number,
+  thickness: number,
+  hole?: { x: number; z: number; w: number; d: number; r?: number },
+): THREE.BufferGeometry {
+  const hw = width / 2;
+  const hd = depth / 2;
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw, -hd);
+  shape.lineTo(hw, -hd);
+  shape.lineTo(hw, hd);
+  shape.lineTo(-hw, hd);
+  shape.closePath();
+
+  if (hole) {
+    // After rotateX(-π/2), shape (x, y) maps to local (x, -y)
+    const hx = hole.x;
+    const hy = -hole.z;
+    const hhw = hole.w / 2;
+    const hhd = hole.d / 2;
+    const r = Math.min(hole.r ?? 0.02, hhw * 0.8, hhd * 0.8);
+    const p = new THREE.Path();
+    p.moveTo(hx - hhw + r, hy - hhd);
+    p.lineTo(hx + hhw - r, hy - hhd);
+    p.quadraticCurveTo(hx + hhw, hy - hhd, hx + hhw, hy - hhd + r);
+    p.lineTo(hx + hhw, hy + hhd - r);
+    p.quadraticCurveTo(hx + hhw, hy + hhd, hx + hhw - r, hy + hhd);
+    p.lineTo(hx - hhw + r, hy + hhd);
+    p.quadraticCurveTo(hx - hhw, hy + hhd, hx - hhw, hy + hhd - r);
+    p.lineTo(hx - hhw, hy - hhd + r);
+    p.quadraticCurveTo(hx - hhw, hy - hhd, hx - hhw + r, hy - hhd);
+    shape.holes.push(p);
+  }
+
+  const geom = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness,
+    bevelEnabled: false,
+    curveSegments: 8,
+  });
+  geom.rotateX(-Math.PI / 2);
+  geom.translate(0, -thickness / 2, 0);
+  geom.computeVertexNormals();
+  return geom;
+}
+
+const SINK_OUTER_W = 0.34;
+const SINK_OUTER_D = 0.38;
+const SINK_INNER_W = 0.295;
+const SINK_INNER_D = 0.335;
+const SINK_DEPTH = 0.16;
+
+/** Recessed stainless steel sink basin (local Y = 0 is the worktop surface). */
+function RecessedSink({ inwardSign }: { inwardSign: number }) {
+  const rimGeom = useMemo(
+    () =>
+      createSlabWithHoleGeometry(SINK_OUTER_W, SINK_OUTER_D, 0.008, {
+        x: 0,
+        z: 0,
+        w: SINK_INNER_W,
+        d: SINK_INNER_D,
+        r: 0.018,
+      }),
+    [],
+  );
+
+  const wallT = 0.006;
+  const sideMat = { color: '#7d8a9a', roughness: 0.28, metalness: 0.82 };
+  const floorMat = { color: '#647282', roughness: 0.32, metalness: 0.82 };
+
+  return (
+    <group name="recessed-stainless-sink">
+      {/* Outer brushed stainless rim resting flush on the worktop */}
+      <mesh geometry={rimGeom} position={[0, 0.002, 0]} castShadow receiveShadow>
+        <meshStandardMaterial color="#a8b4c2" roughness={0.26} metalness={0.85} />
+      </mesh>
+      {/* 4 recessed basin walls dropping 160 mm inside the galley */}
+      <mesh position={[-SINK_INNER_W / 2 - wallT / 2, -SINK_DEPTH / 2, 0]} receiveShadow>
+        <boxGeometry args={[wallT, SINK_DEPTH, SINK_INNER_D + wallT * 2]} />
+        <meshStandardMaterial {...sideMat} />
+      </mesh>
+      <mesh position={[SINK_INNER_W / 2 + wallT / 2, -SINK_DEPTH / 2, 0]} receiveShadow>
+        <boxGeometry args={[wallT, SINK_DEPTH, SINK_INNER_D + wallT * 2]} />
+        <meshStandardMaterial {...sideMat} />
+      </mesh>
+      <mesh position={[0, -SINK_DEPTH / 2, -SINK_INNER_D / 2 - wallT / 2]} receiveShadow>
+        <boxGeometry args={[SINK_INNER_W, SINK_DEPTH, wallT]} />
+        <meshStandardMaterial {...sideMat} />
+      </mesh>
+      <mesh position={[0, -SINK_DEPTH / 2, SINK_INNER_D / 2 + wallT / 2]} receiveShadow>
+        <boxGeometry args={[SINK_INNER_W, SINK_DEPTH, wallT]} />
+        <meshStandardMaterial {...sideMat} />
+      </mesh>
+      {/* Recessed basin bottom floor */}
+      <mesh position={[0, -SINK_DEPTH + wallT / 2, 0]} receiveShadow>
+        <boxGeometry args={[SINK_INNER_W, wallT, SINK_INNER_D]} />
+        <meshStandardMaterial {...floorMat} />
+      </mesh>
+      {/* Central stainless drain strainer ring + dark plug hole */}
+      <mesh position={[0, -SINK_DEPTH + wallT + 0.001, 0]}>
+        <cylinderGeometry args={[0.028, 0.028, 0.004, 24]} />
+        <meshStandardMaterial color="#cbd5e1" roughness={0.22} metalness={0.9} />
+      </mesh>
+      <mesh position={[0, -SINK_DEPTH + wallT + 0.003, 0]}>
+        <cylinderGeometry args={[0.017, 0.017, 0.002, 20]} />
+        <meshStandardMaterial color="#0f172a" roughness={0.85} metalness={0.2} />
+      </mesh>
+      {/* Small overflow slot on the back wall (facing away from aisle) */}
+      <mesh position={[-inwardSign * (SINK_INNER_W / 2 - 0.001), -0.042, 0]}>
+        <boxGeometry args={[0.004, 0.012, 0.044]} />
+        <meshStandardMaterial color="#0f172a" roughness={0.8} metalness={0.3} />
+      </mesh>
+    </group>
   );
 }
 
@@ -726,7 +847,7 @@ function BoxioToiletUnit({
   );
 }
 
-function ComponentMesh({ item, selected, hovered, floorY, plyTexture, onSelect, onHover }: ItemProps) {
+function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTexture, onSelect, onHover }: ItemProps) {
   const w = mm(item.dimensions.width);
   const d = mm(item.dimensions.depth);
 
@@ -769,8 +890,10 @@ function ComponentMesh({ item, selected, hovered, floorY, plyTexture, onSelect, 
   const openContextMenu = useVanStore((s) => s.openContextMenu);
   const itemXray = itemMode === 'xray';
   const cushionMaterial = useVanStore((s) => s.cushionMaterial);
+  const wallMaterial = useVanStore((s) => s.wallMaterial);
   const cushionMeta = CUSHION_MATERIAL_META[cushionMaterial];
   const fabricTex = useUpholsteryTexture();
+  const slatTex = useSlattedTexture();
   const sofaCushionsMode = useVanStore((s) => s.sofaCushionsMode);
   const sofaBoxesMode = useVanStore((s) => s.sofaBoxesMode);
   const rearPod =
@@ -904,42 +1027,96 @@ function ComponentMesh({ item, selected, hovered, floorY, plyTexture, onSelect, 
         </>
       )}
 
-      {(item.visualType === 'galley' || item.visualType === 'storagePod') && (
-        <>
-          {/* Rear pods step in below the wheel-arch crown. */}
-          {rearPod && (
-            <mesh position={[inwardSign * ((w - plinthWidth) / 2 - 0.01), (plinthHeight - h) / 2, 0]}>
-              <boxGeometry args={[plinthWidth, plinthHeight, d - 0.01]} />
-              <meshStandardMaterial {...kitchenMat} />
-            </mesh>
-          )}
-          <mesh position={[0, plinthHeight / 2 - 0.02, 0]} castShadow receiveShadow>
-            <boxGeometry args={[w - 0.02, h - plinthHeight - 0.04, d - 0.01]} />
-            <meshStandardMaterial {...kitchenMat} />
-            <Edges color={edgeColor} threshold={20} />
-          </mesh>
-          {/* Butcher-block oak / laminate countertop */}
-          <mesh position={[0, h / 2 - 0.02, 0]} castShadow={!itemXray} receiveShadow={!itemXray}>
-            <boxGeometry args={[w, 0.04, d]} />
-            <meshStandardMaterial {...worktopMat} />
-            <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
-          </mesh>
-          {[-0.25, 0.05, 0.32].map((offset) => (
-            <mesh key={offset} position={[inwardSign * (w / 2 - 0.003), 0.15, item.visualType === 'storagePod' ? offset * d / 0.88 : offset]}>
-              <boxGeometry args={[0.015, 0.02, 0.14]} />
-              <meshStandardMaterial color="#cbd5e1" metalness={0.7} roughness={0.3} />
-            </mesh>
-          ))}
-        </>
-      )}
+      {(item.visualType === 'galley' || item.visualType === 'storagePod') && (() => {
+        const sinkLocalX = -inwardSign * 0.02;
+        const sinkLocalZ = -d * 0.24;
+        const isGalley = item.visualType === 'galley';
+        const lowerCarcassH = h - plinthHeight - SINK_DEPTH;
+        const upperCollarH = SINK_DEPTH - 0.04;
+        return (
+          <>
+            {/* Rear pods step in below the wheel-arch crown. */}
+            {rearPod && (
+              <mesh position={[inwardSign * ((w - plinthWidth) / 2 - 0.01), (plinthHeight - h) / 2, 0]}>
+                <boxGeometry args={[plinthWidth, plinthHeight, d - 0.01]} />
+                <meshStandardMaterial {...kitchenMat} />
+              </mesh>
+            )}
+            {isGalley ? (
+              <>
+                {/* Lower solid galley carcass below the 160 mm sink basin */}
+                <mesh
+                  position={[0, -h / 2 + plinthHeight + lowerCarcassH / 2, 0]}
+                  castShadow
+                  receiveShadow
+                >
+                  <boxGeometry args={[w - 0.02, lowerCarcassH, d - 0.01]} />
+                  <meshStandardMaterial {...kitchenMat} />
+                  <Edges color={edgeColor} threshold={20} />
+                </mesh>
+                {/* Upper carcass collar hollowed around the sink basin so the sink has real depth */}
+                <mesh
+                  geometry={createSlabWithHoleGeometry(w - 0.02, d - 0.01, upperCollarH, {
+                    x: sinkLocalX,
+                    z: sinkLocalZ,
+                    w: SINK_INNER_W + 0.014,
+                    d: SINK_INNER_D + 0.014,
+                    r: 0.018,
+                  })}
+                  position={[0, h / 2 - 0.04 - upperCollarH / 2, 0]}
+                  castShadow
+                  receiveShadow
+                >
+                  <meshStandardMaterial {...kitchenMat} />
+                  <Edges color={edgeColor} threshold={20} />
+                </mesh>
+              </>
+            ) : (
+              <mesh position={[0, plinthHeight / 2 - 0.02, 0]} castShadow receiveShadow>
+                <boxGeometry args={[w - 0.02, h - plinthHeight - 0.04, d - 0.01]} />
+                <meshStandardMaterial {...kitchenMat} />
+                <Edges color={edgeColor} threshold={20} />
+              </mesh>
+            )}
+            {/* Butcher-block oak / laminate countertop (skipped when merged into one-piece run) */}
+            {!hideWorktop && (
+              <mesh
+                geometry={
+                  isGalley
+                    ? createSlabWithHoleGeometry(w, d, 0.04, {
+                        x: sinkLocalX,
+                        z: sinkLocalZ,
+                        w: SINK_INNER_W,
+                        d: SINK_INNER_D,
+                        r: 0.018,
+                      })
+                    : undefined
+                }
+                position={[0, h / 2 - 0.02, 0]}
+                castShadow={!itemXray}
+                receiveShadow={!itemXray}
+              >
+                {!isGalley && <boxGeometry args={[w, 0.04, d]} />}
+                <meshStandardMaterial {...worktopMat} />
+                <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
+              </mesh>
+            )}
+            {[-0.25, 0.05, 0.32].map((offset) => (
+              <mesh key={offset} position={[inwardSign * (w / 2 - 0.003), 0.15, item.visualType === 'storagePod' ? offset * d / 0.88 : offset]}>
+                <boxGeometry args={[0.015, 0.02, 0.14]} />
+                <meshStandardMaterial color="#cbd5e1" metalness={0.7} roughness={0.3} />
+              </mesh>
+            ))}
+          </>
+        );
+      })()}
 
       {item.visualType === 'galley' && (
         <>
-          {/* Recessed stainless steel sink */}
-          <mesh position={[-inwardSign * 0.02, h / 2 + 0.004, -d * 0.24]}>
-            <boxGeometry args={[0.34, 0.012, 0.38]} />
-            <meshStandardMaterial color="#94a3b8" roughness={0.3} metalness={0.8} />
-          </mesh>
+          {/* Recessed 3D stainless steel sink basin (160 mm deep with drain & overflow) */}
+          <group position={[-inwardSign * 0.02, h / 2, -d * 0.24]}>
+            <RecessedSink inwardSign={inwardSign} />
+          </group>
           {/* Faucet mounted on the wall/back side of the sink, spout arching over the basin */}
           <group position={[-inwardSign * 0.19, h / 2, -d * 0.24]}>
             {/* Vertical riser */}
@@ -1004,12 +1181,14 @@ function ComponentMesh({ item, selected, hovered, floorY, plyTexture, onSelect, 
             <meshStandardMaterial {...kitchenMat} />
             <Edges color={edgeColor} threshold={20} />
           </mesh>
-          {/* Continuous worktop matching the galley */}
-          <mesh position={[0, h / 2 - 0.02, 0]} castShadow={!itemXray} receiveShadow={!itemXray}>
-            <boxGeometry args={[w, 0.04, d]} />
-            <meshStandardMaterial {...worktopMat} />
-            <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
-          </mesh>
+          {/* Continuous worktop matching the galley (skipped when merged into one-piece run) */}
+          {!hideWorktop && (
+            <mesh position={[0, h / 2 - 0.02, 0]} castShadow={!itemXray} receiveShadow={!itemXray}>
+              <boxGeometry args={[w, 0.04, d]} />
+              <meshStandardMaterial {...worktopMat} />
+              <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
+            </mesh>
+          )}
           {/* LIKEEM 59L fridge door (630 mm tall) set into upper bay of the 880 mm cabinet */}
           <mesh position={[inwardSign * (w / 2 + 0.004), h / 2 - 0.055 - 0.315, 0]}>
             <boxGeometry args={[0.012, 0.63, Math.min(0.47, d - 0.03)]} />
@@ -1421,12 +1600,31 @@ function ComponentMesh({ item, selected, hovered, floorY, plyTexture, onSelect, 
           opacity: 0.55,
           depthWrite: false,
         };
-        const wallMat = {
-          color: '#f8fafc',
-          roughness: 0.5,
-          emissive,
-          emissiveIntensity,
-        };
+        const wallLiningMeta = LINING_MATERIAL_META[wallMaterial];
+        const wallMat =
+          wallLiningMeta.kind === 'carpet'
+            ? {
+                map: fabricTex,
+                color: wallLiningMeta.color,
+                roughness: 0.96,
+                emissive,
+                emissiveIntensity,
+              }
+            : wallLiningMeta.kind === 'slatted'
+              ? {
+                  map: slatTex,
+                  color: plyMeta.tint,
+                  roughness: plyMeta.roughness,
+                  emissive,
+                  emissiveIntensity,
+                }
+              : {
+                  map: plyTexture,
+                  color: plyMeta.tint,
+                  roughness: plyMeta.roughness,
+                  emissive,
+                  emissiveIntensity,
+                };
         return (
           <group name="wet-room-corner-opening">
             <RoundedBox
@@ -1663,31 +1861,111 @@ export function InteriorComponents() {
     showFloor,
     subfloorThickness,
     floorMaterial,
+    worktopFinish,
+    itemModes,
   } = useVanStore();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const plyTexture = useMarinePlyTexture();
   const floorY = getFloorHeightM(showFloor, subfloorThickness, floorMaterial);
 
+  const visibleComponents = components.filter((item) => item.visible);
+  const galley = visibleComponents.find((c) => c.visualType === 'galley');
+  const fridgeUnit = visibleComponents.find((c) => c.visualType === 'fridgeUnit');
+
+  // Merge galley + adjacent built-in fridge unit into one seamless countertop slab
+  const mergedWorktop = useMemo(() => {
+    if (!galley || !fridgeUnit) return null;
+    if (
+      Math.abs(galley.position.x - fridgeUnit.position.x) > 5 ||
+      Math.abs(galley.position.y - fridgeUnit.position.y) > 5 ||
+      Math.abs(galley.dimensions.width - fridgeUnit.dimensions.width) > 5 ||
+      Math.abs(galley.dimensions.height - fridgeUnit.dimensions.height) > 5
+    ) {
+      return null;
+    }
+    const gStart = galley.position.z;
+    const gEnd = gStart + galley.dimensions.depth;
+    const fStart = fridgeUnit.position.z;
+    const fEnd = fStart + fridgeUnit.dimensions.depth;
+    const gap = Math.max(fStart - gEnd, gStart - fEnd);
+    if (gap > 20) return null;
+
+    const minZ = Math.min(gStart, fStart);
+    const maxZ = Math.max(gEnd, fEnd);
+    const mergedCenterZ = (minZ + maxZ) / 2;
+    const gInwardSign = galley.position.x < 0 ? 1 : -1;
+    const sinkWorldZ = galley.position.z + galley.dimensions.depth * 0.26; // gCenterZ - d * 0.24
+    return {
+      ids: new Set([galley.id, fridgeUnit.id]),
+      x: mm(galley.position.x),
+      y: mm(galley.position.y + galley.dimensions.height) - 0.02,
+      z: mm(mergedCenterZ),
+      width: mm(galley.dimensions.width),
+      depth: mm(maxZ - minZ),
+      sinkHole: {
+        x: -gInwardSign * 0.02,
+        z: mm(sinkWorldZ - mergedCenterZ),
+        w: SINK_INNER_W,
+        d: SINK_INNER_D,
+        r: 0.018,
+      },
+      xray:
+        (itemModes[galley.id] ?? 'solid') === 'xray' &&
+        (itemModes[fridgeUnit.id] ?? 'solid') === 'xray',
+    };
+  }, [galley, fridgeUnit, itemModes]);
+
+  const mergedWorktopGeom = useMemo(() => {
+    if (!mergedWorktop) return null;
+    return createSlabWithHoleGeometry(
+      mergedWorktop.width,
+      mergedWorktop.depth,
+      0.04,
+      mergedWorktop.sinkHole,
+    );
+  }, [mergedWorktop]);
+
+  const worktopMeta = WORKTOP_FINISH_META[worktopFinish];
+
   return (
     <group name="camper-interior-components" position={[0, floorY, 0]}>
-      {components
-        .filter((item) => item.visible)
-        .map((item) => (
-          <ComponentMesh
-            key={item.id}
-            item={item}
-            selected={selectedComponentId === item.id}
-            hovered={hoveredId === item.id}
-            floorY={floorY}
-            plyTexture={plyTexture}
-            onSelect={() => selectComponent(item.id)}
-            onHover={(isHovered) =>
-              setHoveredId(isHovered ? item.id : hoveredId === item.id ? null : hoveredId)
-            }
+      {visibleComponents.map((item) => (
+        <ComponentMesh
+          key={item.id}
+          item={item}
+          selected={selectedComponentId === item.id}
+          hovered={hoveredId === item.id}
+          floorY={floorY}
+          hideWorktop={mergedWorktop ? mergedWorktop.ids.has(item.id) : false}
+          plyTexture={plyTexture}
+          onSelect={() => selectComponent(item.id)}
+          onHover={(isHovered) =>
+            setHoveredId(isHovered ? item.id : hoveredId === item.id ? null : hoveredId)
+          }
+        />
+      ))}
+      {mergedWorktop && mergedWorktopGeom && (
+        <mesh
+          name="kitchen-one-piece-worktop"
+          geometry={mergedWorktopGeom}
+          position={[mergedWorktop.x, mergedWorktop.y, mergedWorktop.z]}
+          castShadow={!mergedWorktop.xray}
+          receiveShadow={!mergedWorktop.xray}
+        >
+          <meshStandardMaterial
+            map={worktopMeta.textured && !mergedWorktop.xray ? plyTexture : undefined}
+            color={mergedWorktop.xray ? '#38bdf8' : worktopMeta.color}
+            roughness={worktopMeta.roughness}
+            transparent={mergedWorktop.xray}
+            opacity={mergedWorktop.xray ? 0.25 : 1}
+            depthWrite={!mergedWorktop.xray}
           />
-        ))}
+          <Edges color={mergedWorktop.xray ? '#38bdf8' : '#1e293b'} threshold={20} />
+        </mesh>
+      )}
       <HangingBunk floorY={floorY} />
       <SleepAreaDivider floorY={floorY} />
+      <ScalePeople floorY={floorY} />
     </group>
   );
 }
