@@ -346,7 +346,7 @@ export const LENGTHWISE_TWIN_COMPONENTS: CamperComponent[] = [
     category: 'bathroom',
     visualType: 'boxioToilet',
     dimensions: { width: 300, depth: 400, height: 280 },
-    position: { x: 430, y: 26, z: 1438 },
+    position: { x: 454, y: 26, z: 1438 },
     color: '#1c2128',
     visible: true,
     notes:
@@ -359,8 +359,8 @@ export const LENGTHWISE_TWIN_COMPONENTS: CamperComponent[] = [
     name: 'Electrical & Battery Box',
     category: 'utilities',
     visualType: 'electrical',
-    dimensions: { width: 380, depth: 900, height: 380 },
-    position: { x: 440, y: 0, z: 1880 },
+    dimensions: { width: 300, depth: 900, height: 380 },
+    position: { x: 480, y: 0, z: 1880 },
     color: '#475569',
     visible: true,
     notes:
@@ -371,12 +371,12 @@ export const LENGTHWISE_TWIN_COMPONENTS: CamperComponent[] = [
     name: 'Fresh Water Tank (100L)',
     category: 'utilities',
     visualType: 'waterTank',
-    dimensions: { width: 380, depth: 700, height: 360 },
-    position: { x: -440, y: 0, z: 1900 },
+    dimensions: { width: 300, depth: 700, height: 360 },
+    position: { x: -480, y: 0, z: 1900 },
     color: '#38bdf8',
     visible: true,
     notes:
-      'Hidden inside bench A on the kitchen cabinetry side: 380 × 700 × 360 mm (~96L) fresh water tank.',
+      'Hidden inside bench A on the kitchen cabinetry side: 300 × 700 × 360 mm fresh water tank, cleared inside the narrowed sofa box.',
   },
   {
     id: 'water-pump',

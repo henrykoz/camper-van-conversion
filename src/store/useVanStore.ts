@@ -102,7 +102,11 @@ interface VanState {
   hangingBunkFolded: boolean;
   bunkFrameFinish: BunkFrameFinish;
   showSleepDivider: boolean;
+  showSleepCurtains: boolean;
   sleepCurtainsOpen: boolean;
+  lightsCeiling: boolean;
+  lightsCabinets: boolean;
+  lightsSofas: boolean;
   peoplePose: PeoplePose;
   plyFinish: PlyFinish;
   benchPlyFinish: PlyFinish;
@@ -163,7 +167,11 @@ interface VanState {
   setHangingBunkFolded: (folded: boolean) => void;
   setBunkFrameFinish: (finish: BunkFrameFinish) => void;
   setShowSleepDivider: (show: boolean) => void;
+  setShowSleepCurtains: (show: boolean) => void;
   setSleepCurtainsOpen: (open: boolean) => void;
+  setLightsCeiling: (on: boolean) => void;
+  setLightsCabinets: (on: boolean) => void;
+  setLightsSofas: (on: boolean) => void;
   setPeoplePose: (pose: PeoplePose) => void;
   setPlyFinish: (finish: PlyFinish) => void;
   setBenchPlyFinish: (finish: PlyFinish) => void;
@@ -227,7 +235,11 @@ export const useVanStore = create<VanState>((set) => ({
   hangingBunkFolded: false,
   bunkFrameFinish: 'black',
   showSleepDivider: true,
+  showSleepCurtains: true,
   sleepCurtainsOpen: true,
+  lightsCeiling: true,
+  lightsCabinets: true,
+  lightsSofas: true,
   peoplePose: 'off',
   plyFinish: 'natural',
   benchPlyFinish: 'natural',
@@ -310,7 +322,11 @@ export const useVanStore = create<VanState>((set) => ({
   setHangingBunkFolded: (hangingBunkFolded) => set({ hangingBunkFolded }),
   setBunkFrameFinish: (bunkFrameFinish) => set({ bunkFrameFinish }),
   setShowSleepDivider: (showSleepDivider) => set({ showSleepDivider }),
+  setShowSleepCurtains: (showSleepCurtains) => set({ showSleepCurtains }),
   setSleepCurtainsOpen: (sleepCurtainsOpen) => set({ sleepCurtainsOpen }),
+  setLightsCeiling: (lightsCeiling) => set({ lightsCeiling }),
+  setLightsCabinets: (lightsCabinets) => set({ lightsCabinets }),
+  setLightsSofas: (lightsSofas) => set({ lightsSofas }),
   setPeoplePose: (peoplePose) => set({ peoplePose }),
   setPlyFinish: (plyFinish) => set({ plyFinish }),
   setBenchPlyFinish: (benchPlyFinish) => set({ benchPlyFinish }),

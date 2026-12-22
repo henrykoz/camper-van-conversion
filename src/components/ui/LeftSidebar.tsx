@@ -149,8 +149,16 @@ export function LeftSidebar() {
     setBunkFrameFinish,
     showSleepDivider,
     setShowSleepDivider,
+    showSleepCurtains,
+    setShowSleepCurtains,
     sleepCurtainsOpen,
     setSleepCurtainsOpen,
+    lightsCeiling,
+    setLightsCeiling,
+    lightsCabinets,
+    setLightsCabinets,
+    lightsSofas,
+    setLightsSofas,
     peoplePose,
     setPeoplePose,
     floorVariant,
@@ -565,11 +573,11 @@ export function LeftSidebar() {
               <SegmentedRow
                 label="Hanging Bunk Bed"
                 options={[
-                  { id: 'on', label: 'On' },
-                  { id: 'off', label: 'Off' },
+                  { id: 'show', label: 'Show' },
+                  { id: 'hide', label: 'Hide' },
                 ]}
-                value={showHangingBunk ? 'on' : 'off'}
-                onChange={(v) => setShowHangingBunk(v === 'on')}
+                value={showHangingBunk ? 'show' : 'hide'}
+                onChange={(v) => setShowHangingBunk(v === 'show')}
               />
               {showHangingBunk && (
                 <div className="space-y-1.5 rounded-lg bg-slate-950/40 p-2 ring-1 ring-slate-800/80">
@@ -578,9 +586,16 @@ export function LeftSidebar() {
                     options={[
                       { id: 'open', label: 'Open' },
                       { id: 'folded', label: 'Folded' },
+                      { id: 'hide', label: 'Hide' },
                     ]}
                     value={hangingBunkFolded ? 'folded' : 'open'}
-                    onChange={(v) => setHangingBunkFolded(v === 'folded')}
+                    onChange={(v) => {
+                      if (v === 'hide') {
+                        setShowHangingBunk(false);
+                      } else {
+                        setHangingBunkFolded(v === 'folded');
+                      }
+                    }}
                   />
                   <div className="space-y-1">
                     <div className="text-[11px] text-slate-300">Bunk Frame</div>
@@ -714,25 +729,55 @@ export function LeftSidebar() {
               <SegmentedRow
                 label="Area Divider"
                 options={[
-                  { id: 'on', label: 'On' },
-                  { id: 'off', label: 'Off' },
+                  { id: 'show', label: 'Show' },
+                  { id: 'hide', label: 'Hide' },
                 ]}
-                value={showSleepDivider ? 'on' : 'off'}
-                onChange={(v) => setShowSleepDivider(v === 'on')}
+                value={showSleepDivider ? 'show' : 'hide'}
+                onChange={(v) => setShowSleepDivider(v === 'show')}
               />
-              {showSleepDivider && (
-                <SegmentedRow
-                  label="Area Curtains"
-                  options={[
-                    { id: 'open', label: 'Open' },
-                    { id: 'closed', label: 'Closed' },
-                  ]}
-                  value={sleepCurtainsOpen ? 'open' : 'closed'}
-                  onChange={(v) => setSleepCurtainsOpen(v === 'open')}
-                />
-              )}
+              <SegmentedRow
+                label="Area Curtains"
+                options={[
+                  { id: 'open', label: 'Open' },
+                  { id: 'closed', label: 'Closed' },
+                  { id: 'hide', label: 'Hide' },
+                ]}
+                value={!showSleepCurtains ? 'hide' : sleepCurtainsOpen ? 'open' : 'closed'}
+                onChange={(v) => {
+                  if (v === 'hide') {
+                    setShowSleepCurtains(false);
+                  } else {
+                    setShowSleepCurtains(true);
+                    setSleepCurtainsOpen(v === 'open');
+                  }
+                }}
+              />
             </>
           )}
+
+          <div className="space-y-1">
+            <div className="text-[11px] text-slate-300">Interior Lights</div>
+            <div className="grid grid-cols-3 gap-1">
+              {[
+                { label: 'Ceiling', active: lightsCeiling, toggle: () => setLightsCeiling(!lightsCeiling) },
+                { label: 'Cabinets', active: lightsCabinets, toggle: () => setLightsCabinets(!lightsCabinets) },
+                { label: 'Sofas', active: lightsSofas, toggle: () => setLightsSofas(!lightsSofas) },
+              ].map((l) => (
+                <button
+                  key={l.label}
+                  type="button"
+                  onClick={l.toggle}
+                  className={`rounded-md py-1 text-[10px] font-medium ring-1 transition-colors ${
+                    l.active
+                      ? 'bg-amber-500/20 text-amber-200 ring-amber-400/40'
+                      : 'bg-slate-900/60 text-slate-500 ring-slate-800 hover:text-slate-300'
+                  }`}
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
           {(layoutPreset === 'lengthwise-twin' || layoutPreset === 'front-lounge') && (
             <SegmentedRow<PeoplePose>

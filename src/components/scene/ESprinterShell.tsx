@@ -30,7 +30,7 @@ import { LTrackSystem } from './LTrackSystem';
 // Factory stamped cargo opening (front) + VanPimps 800×270 universal opening window (rear behind sofa).
 // VanPimps URL: https://www.vanpimps.co.uk/product/universal-conversion-window-opening/
 // Overall glass: 800 × 270 mm, sliding opening cutout: 355 × 151 mm, 82–86% privacy tint.
-const LARGE_STAMP = { z: 0.85, y: 1.32, length: 1.05, height: 0.52 };
+const LARGE_STAMP = { z: 0.78, y: 1.32, length: 1.05, height: 0.52 };
 const SMALL_STAMP = {
   z: 2.75,
   y: 1.36,
@@ -1874,12 +1874,6 @@ function SideWall({
             </mesh>
           )}
 
-          {/* Sliding door entry threshold step */}
-          <mesh position={[wallX - sideSign * 0.015, 0.01, doorStart + doorWidth / 2]}>
-            <boxGeometry args={[0.045, 0.02, doorWidth]} />
-            <meshStandardMaterial color="#f59e0b" roughness={0.5} metalness={0.3} />
-          </mesh>
-
           {/* PHYSICAL ANIMATED PANEL-VAN SLIDING DOOR */}
           {geometries.slidingDoorPanel && (
             <group
@@ -2661,26 +2655,16 @@ export function ESprinterShell() {
 
   return (
     <group name="esprinter-l2h2-shell">
-      {/* CARGO FLOOR */}
-      <mesh position={[0, -0.025, L / 2]} receiveShadow>
-        <boxGeometry args={[W + wallT * 2, 0.05, L]} />
-        <meshStandardMaterial color="#273244" roughness={0.85} metalness={0.05} />
-        <Edges threshold={25} color="#475569" />
-      </mesh>
-
-      {/* Textured interior floor top surface */}
-      <mesh position={[0, 0.001, L / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[W, L]} />
-        <meshStandardMaterial color="#3c4654" roughness={0.9} metalness={0.05} />
-      </mesh>
-
-      {/* Camper conversion floor build-up (plywood subfloor + finish cover) */}
+      {/* Camper conversion floor build-up + factory sliding-door stepwell (replaces flat solid slab) */}
       <CargoFloor
         width={W}
         length={L}
         archDepth={archDepth}
         archLen={archLen}
         archZ={archZ}
+        slidingDoorSide={slidingDoorSide}
+        doorStart={doorStart}
+        doorWidth={doorW}
         showFloor={showFloor}
         subfloorThickness={subfloorThickness}
         floorMaterial={floorMaterial}

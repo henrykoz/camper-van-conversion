@@ -20,6 +20,7 @@ import { getFloorHeightM } from './CargoFloor';
 import { HangingBunk } from './HangingBunk';
 import { SleepAreaDivider } from './SleepAreaDivider';
 import { ScalePeople } from './ScalePeople';
+import { InteriorLighting } from './InteriorLighting';
 
 interface ItemProps {
   item: CamperComponent;
@@ -349,6 +350,91 @@ function RecessedSink({ inwardSign }: { inwardSign: number }) {
         <meshStandardMaterial color="#0f172a" roughness={0.8} metalness={0.3} />
       </mesh>
     </group>
+  );
+}
+
+/** Full front face panel for a multi-bay bungee cargo rack with rounded-rectangle cutouts. */
+function BungeeRackFrontFace({
+  depth,
+  height,
+  thickness,
+  bayCentres,
+  holeW,
+  holeH,
+  holeCenterY,
+  holeR,
+  frontX,
+  material,
+  edgeColor,
+}: {
+  depth: number;
+  height: number;
+  thickness: number;
+  bayCentres: number[];
+  holeW: number;
+  holeH: number;
+  holeCenterY: number;
+  holeR: number;
+  frontX: number;
+  material: {
+    map?: THREE.CanvasTexture;
+    color: string;
+    roughness: number;
+    metalness: number;
+    transparent?: boolean;
+    opacity?: number;
+    depthWrite?: boolean;
+    emissive: string;
+    emissiveIntensity: number;
+  };
+  edgeColor: string;
+}) {
+  const geom = useMemo(() => {
+    const hd = depth / 2;
+    const hh = height / 2;
+    const s = new THREE.Shape();
+    s.moveTo(-hd, -hh);
+    s.lineTo(hd, -hh);
+    s.lineTo(hd, hh);
+    s.lineTo(-hd, hh);
+    s.closePath();
+
+    const hw = holeW / 2;
+    const hhh = holeH / 2;
+    const r = Math.min(holeR, hw * 0.85, hhh * 0.85);
+    for (const bz of bayCentres) {
+      // rotateY(+π/2) maps shape X -> local -Z
+      const cx = -bz;
+      const cy = holeCenterY;
+      const p = new THREE.Path();
+      p.moveTo(cx - hw + r, cy - hhh);
+      p.lineTo(cx + hw - r, cy - hhh);
+      p.quadraticCurveTo(cx + hw, cy - hhh, cx + hw, cy - hhh + r);
+      p.lineTo(cx + hw, cy + hhh - r);
+      p.quadraticCurveTo(cx + hw, cy + hhh, cx + hw - r, cy + hhh);
+      p.lineTo(cx - hw + r, cy + hhh);
+      p.quadraticCurveTo(cx - hw, cy + hhh, cx - hw, cy + hhh - r);
+      p.lineTo(cx - hw, cy - hhh + r);
+      p.quadraticCurveTo(cx - hw, cy - hhh, cx - hw + r, cy - hhh);
+      s.holes.push(p);
+    }
+
+    const g = new THREE.ExtrudeGeometry(s, {
+      depth: thickness,
+      bevelEnabled: false,
+      curveSegments: 10,
+    });
+    g.rotateY(Math.PI / 2);
+    g.translate(-thickness / 2, 0, 0);
+    g.computeVertexNormals();
+    return g;
+  }, [depth, height, thickness, bayCentres, holeW, holeH, holeCenterY, holeR]);
+
+  return (
+    <mesh geometry={geom} position={[frontX, 0, 0]} castShadow receiveShadow>
+      <meshStandardMaterial {...material} />
+      <Edges color={edgeColor} threshold={20} />
+    </mesh>
   );
 }
 
@@ -1369,12 +1455,20 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
       )}
 
       {item.visualType === 'bungeeRack' && taperedSideGeom && (() => {
-        // Three equal bays, full-depth tapered dividers matching the angled van wall,
-        // through-ply bungees, full-height inward U openings (sides + bottom, radiused corners).
+        // Three equal bays with a proper full ply front panel & rounded-rectangle cutouts
+        // fitted with taut black bungee cords & grommets (matching the over-cab head storage).
         const bayLen = (d - 4 * panel) / 3;
-        const cordYs = [-h * 0.12, h * 0.05, h * 0.22];
+        const frameLipX = 0.045;
+        const bottomLip = 0.11; // taller 110 mm front retaining wall so gear won't slide out
+        const topLip = 0.05;
+        const holeW = Math.max(0.12, bayLen - frameLipX * 2);
+        const holeH = Math.max(0.12, h - bottomLip - topLip);
+        const holeCenterY = (bottomLip - topLip) / 2;
+        const holeR = 0.045;
+        // 3 evenly spaced bungee cords across each rounded cutout
+        const cordYs = [holeCenterY - holeH * 0.28, holeCenterY, holeCenterY + holeH * 0.28];
         const frontX = inwardSign * (w / 2 - panel / 2);
-        const holeX = inwardSign * (w / 2 - w * 0.28);
+        const cordX = frontX + inwardSign * (panel / 2 + 0.005);
         const bottomW = w + upperWallLean;
         const bottomX = -inwardSign * (upperWallLean / 2);
         const backSlope = inwardSign * Math.atan2(upperWallLean, h);
@@ -1386,12 +1480,6 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
         const dividerZ = [0, 1].map(
           (i) => -d / 2 + panel + bayLen + panel / 2 + i * (bayLen + panel),
         );
-        const uprightZs = [
-          -(d / 2 - panel / 2),
-          dividerZ[0],
-          dividerZ[1],
-          d / 2 - panel / 2,
-        ];
         return (
           <group name="open-cargo-rack">
             {/* Solid bottom shelf extending back to meet the angled wall */}
@@ -1433,28 +1521,42 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
                 <Edges color={edgeColor} threshold={20} />
               </mesh>
             ))}
-            {/* Full-height inward U per bay (30 mm sides + bottom, radiused corners) */}
-            {bayCentres.map((z) => (
-              <BayUOpening
-                key={z}
-                bayWidth={bayLen}
-                height={h}
-                lip={panel}
-                inwardSign={inwardSign}
-                frontX={frontX}
-                bayZ={z}
-                material={shellMat}
-              />
-            ))}
-            {/* Through-ply bungees with end tie-offs */}
-            <ThroughPlyBungees
-              bayLen={bayLen}
-              panel={panel}
-              cordYs={cordYs}
-              holeX={holeX}
+            {/* Full marine-ply front panel with 3 rounded-rectangle cutouts */}
+            <BungeeRackFrontFace
+              depth={d}
+              height={h}
+              thickness={panel}
               bayCentres={bayCentres}
-              uprightZs={uprightZs}
+              holeW={holeW}
+              holeH={holeH}
+              holeCenterY={holeCenterY}
+              holeR={holeR}
+              frontX={frontX}
+              material={shellMat}
+              edgeColor={edgeColor}
             />
+            {/* Taut black bungee cords & grommet tie-off caps across each rounded cutout */}
+            {!itemXray &&
+              bayCentres.map((bz) =>
+                cordYs.map((cy, ci) => (
+                  <group key={`${bz}-${ci}`} position={[cordX, cy, bz]}>
+                    <mesh rotation={[Math.PI / 2, 0, 0]}>
+                      <cylinderGeometry args={[0.005, 0.005, holeW + 0.036, 10]} />
+                      <meshStandardMaterial color="#14181f" roughness={0.85} />
+                    </mesh>
+                    {([-1, 1] as const).map((sign) => (
+                      <mesh
+                        key={sign}
+                        position={[-inwardSign * 0.002, 0, sign * (holeW / 2 + 0.02)]}
+                        rotation={[0, 0, Math.PI / 2]}
+                      >
+                        <cylinderGeometry args={[0.01, 0.01, 0.008, 12]} />
+                        <meshStandardMaterial color="#334155" roughness={0.4} metalness={0.6} />
+                      </mesh>
+                    ))}
+                  </group>
+                )),
+              )}
           </group>
         );
       })()}
@@ -1767,7 +1869,7 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
               tableTex={tableMeta.textured && !itemXray ? plyTexture : undefined}
               tableRoughness={tableMeta.roughness}
               xray={itemXray}
-              mountX={driveSide === 'RHD' ? 0.223 : -0.223}
+              mountX={driveSide === 'RHD' ? 0.281 : -0.281}
               {...finish}
             />
           ) : (
@@ -1966,6 +2068,7 @@ export function InteriorComponents() {
       <HangingBunk floorY={floorY} />
       <SleepAreaDivider floorY={floorY} />
       <ScalePeople floorY={floorY} />
+      <InteriorLighting floorY={floorY} />
     </group>
   );
 }

@@ -59,6 +59,10 @@ export const FLOOR_MATERIAL_META: Record<FloorMaterial, FloorMaterialMeta> = {
 
 export const FLOOR_MATERIAL_ORDER: FloorMaterial[] = ['lvt', 'altro', 'rubber'];
 
+/** Authentic Mercedes-Benz Sprinter (VS30) factory sliding-door recessed stepwell dimensions. */
+export const STEPWELL_DEPTH = 0.34; // 340 mm inward from outer wall (full boot depth, clears ±520 mm floor L-track)
+export const STEPWELL_DROP = 0.21; // 210 mm down from bare cargo floor
+
 /** Total camper floor build-up height in millimeters above bare cargo floor (y = 0). */
 export function getFloorHeightMm(
   showFloor: boolean,
@@ -247,7 +251,8 @@ function useRubberCoinTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Builds the extruded cargo floor plan shape (notched cleanly around both rear wheel arches).
+ * Builds the extruded cargo floor plan shape (notched cleanly around both rear wheel arches
+ * and the factory sliding-door stepwell).
  * After rotateX(-π/2), shape (x, y) maps to world (x, -y) and extrudes upward along +Y.
  */
 function createCargoFloorGeometry(
@@ -257,30 +262,48 @@ function createCargoFloorGeometry(
   archLen: number,
   archZ: number,
   thickness: number,
+  stepwell?: { side: 'left' | 'right'; zStart: number; zEnd: number; depth: number },
 ): THREE.BufferGeometry {
   const halfW = width / 2;
+  const hasArches = archDepth > 0 && archLen > 0;
   const zFront = Math.max(0, archZ - archLen / 2);
   const zBack = Math.min(length, archZ + archLen / 2);
 
   const shape = new THREE.Shape();
   // Front-left (bulkhead)
   shape.moveTo(-halfW, 0);
-  // Left wall down to front of wheel arch
-  shape.lineTo(-halfW, -zFront);
-  // Left wheel arch notch
-  shape.lineTo(-halfW + archDepth, -zFront);
-  shape.lineTo(-halfW + archDepth, -zBack);
-  shape.lineTo(-halfW, -zBack);
+  // Optional left sliding-door stepwell notch
+  if (stepwell && stepwell.side === 'left') {
+    shape.lineTo(-halfW, -stepwell.zStart);
+    shape.lineTo(-halfW + stepwell.depth, -stepwell.zStart);
+    shape.lineTo(-halfW + stepwell.depth, -stepwell.zEnd);
+    shape.lineTo(-halfW, -stepwell.zEnd);
+  }
+  // Left wheel arch notch (only when arches are requested)
+  if (hasArches) {
+    shape.lineTo(-halfW, -zFront);
+    shape.lineTo(-halfW + archDepth, -zFront);
+    shape.lineTo(-halfW + archDepth, -zBack);
+    shape.lineTo(-halfW, -zBack);
+  }
   // Left wall to rear doors
   shape.lineTo(-halfW, -length);
   // Across rear threshold
   shape.lineTo(halfW, -length);
-  // Right wall up to rear of wheel arch
-  shape.lineTo(halfW, -zBack);
-  // Right wheel arch notch
-  shape.lineTo(halfW - archDepth, -zBack);
-  shape.lineTo(halfW - archDepth, -zFront);
-  shape.lineTo(halfW, -zFront);
+  // Right wheel arch notch (only when arches are requested)
+  if (hasArches) {
+    shape.lineTo(halfW, -zBack);
+    shape.lineTo(halfW - archDepth, -zBack);
+    shape.lineTo(halfW - archDepth, -zFront);
+    shape.lineTo(halfW, -zFront);
+  }
+  // Optional right sliding-door stepwell notch
+  if (stepwell && stepwell.side === 'right') {
+    shape.lineTo(halfW, -stepwell.zEnd);
+    shape.lineTo(halfW - stepwell.depth, -stepwell.zEnd);
+    shape.lineTo(halfW - stepwell.depth, -stepwell.zStart);
+    shape.lineTo(halfW, -stepwell.zStart);
+  }
   // Right wall up to bulkhead
   shape.lineTo(halfW, 0);
   shape.closePath();
@@ -294,12 +317,106 @@ function createCargoFloorGeometry(
   return geom;
 }
 
+/** Factory VS30 Sprinter molded dark-plastic ribbed stepwell inside the sliding doorway. */
+function FactoryStepwell({
+  width,
+  side,
+  zStart,
+  zEnd,
+  depth,
+  floorTopY,
+}: {
+  width: number;
+  side: 'left' | 'right';
+  zStart: number;
+  zEnd: number;
+  depth: number;
+  floorTopY: number;
+}) {
+  const halfW = width / 2;
+  const sideSign = side === 'left' ? -1 : 1;
+  const stepLen = zEnd - zStart;
+  const zMid = (zStart + zEnd) / 2;
+  const xCenter = sideSign * (halfW - depth / 2);
+  const innerEdgeX = sideSign * (halfW - depth);
+  const plasticMat = { color: '#262c35', roughness: 0.86, metalness: 0.08 };
+  const riserH = STEPWELL_DROP + floorTopY;
+
+  return (
+    <group name="sliding-door-factory-stepwell">
+      {/* Recessed ribbed tread floor */}
+      <mesh position={[xCenter, -STEPWELL_DROP, zMid]} receiveShadow>
+        <boxGeometry args={[depth, 0.02, stepLen]} />
+        <meshStandardMaterial {...plasticMat} />
+      </mesh>
+      {/* Anti-slip raised plastic grip ribs running along the doorway */}
+      {[-0.125, -0.075, -0.025, 0.025, 0.075, 0.125].map((dx, i) => (
+        <mesh key={i} position={[xCenter + dx, -STEPWELL_DROP + 0.013, zMid]} receiveShadow>
+          <boxGeometry args={[0.016, 0.008, stepLen - 0.06]} />
+          <meshStandardMaterial color="#3c4654" roughness={0.8} metalness={0.05} />
+        </mesh>
+      ))}
+      {/* Inner vertical riser wall up to finished cargo floor */}
+      <mesh position={[innerEdgeX, -STEPWELL_DROP + riserH / 2, zMid]} receiveShadow>
+        <boxGeometry args={[0.014, riserH, stepLen]} />
+        <meshStandardMaterial {...plasticMat} />
+      </mesh>
+      {/* Front & rear molded side cheeks of the stepwell tub */}
+      {[zStart, zEnd].map((sz, i) => (
+        <mesh key={i} position={[xCenter, -STEPWELL_DROP + riserH / 2, sz]} receiveShadow>
+          <boxGeometry args={[depth, riserH, 0.014]} />
+          <meshStandardMaterial {...plasticMat} />
+        </mesh>
+      ))}
+      {/* Brushed aluminium U-frame edging wrapping all 3 sides where the stepwell meets the top floor */}
+      {(() => {
+        const aluMat = { color: '#cbd5e1', roughness: 0.28, metalness: 0.85 };
+        const trimW = 0.03; // 30 mm top lip over the finished floor
+        const dropH = Math.max(0.022, floorTopY + 0.012); // L-nosing wrapping down over ply edge
+        return (
+          <group name="stepwell-aluminium-edging">
+            {/* Long inner edge top lip */}
+            <mesh position={[innerEdgeX - sideSign * (trimW / 2 - 0.004), floorTopY + 0.0015, zMid]} receiveShadow>
+              <boxGeometry args={[trimW, 0.004, stepLen + trimW * 2]} />
+              <meshStandardMaterial {...aluMat} />
+            </mesh>
+            {/* Long inner edge vertical L-nosing drop */}
+            <mesh position={[innerEdgeX + sideSign * 0.003, floorTopY + 0.0015 - dropH / 2, zMid]} receiveShadow>
+              <boxGeometry args={[0.005, dropH, stepLen]} />
+              <meshStandardMaterial {...aluMat} />
+            </mesh>
+            {/* Front & rear side return top lips + vertical nosing drops */}
+            {([
+              [zStart, -1],
+              [zEnd, 1],
+            ] as [number, number][]).map(([sz, dir], i) => (
+              <group key={i}>
+                <mesh position={[xCenter, floorTopY + 0.0015, sz + dir * (trimW / 2 - 0.004)]} receiveShadow>
+                  <boxGeometry args={[depth, 0.004, trimW]} />
+                  <meshStandardMaterial {...aluMat} />
+                </mesh>
+                <mesh position={[xCenter, floorTopY + 0.0015 - dropH / 2, sz - dir * 0.003]} receiveShadow>
+                  <boxGeometry args={[depth, dropH, 0.005]} />
+                  <meshStandardMaterial {...aluMat} />
+                </mesh>
+              </group>
+            ))}
+          </group>
+        );
+      })()}
+    </group>
+  );
+}
+
 interface CargoFloorProps {
   width: number;
   length: number;
   archDepth: number;
   archLen: number;
   archZ: number;
+  slidingDoorSide: 'left' | 'right';
+  doorStart: number;
+  doorWidth: number;
   showFloor: boolean;
   subfloorThickness: SubfloorThickness;
   floorMaterial: FloorMaterial;
@@ -311,6 +428,9 @@ export function CargoFloor({
   archDepth,
   archLen,
   archZ,
+  slidingDoorSide,
+  doorStart,
+  doorWidth,
   showFloor,
   subfloorThickness,
   floorMaterial,
@@ -324,52 +444,81 @@ export function CargoFloor({
   const coverH = mm(meta.thicknessMm);
   const totalH = subfloorH + coverH;
 
-  const { subfloorGeom, coverGeom } = useMemo(
+  const stepwell = useMemo(
     () => ({
-      subfloorGeom: createCargoFloorGeometry(width, length, archDepth, archLen, archZ, subfloorH),
-      coverGeom: createCargoFloorGeometry(width, length, archDepth, archLen, archZ, coverH),
+      side: slidingDoorSide,
+      zStart: doorStart,
+      zEnd: doorStart + doorWidth,
+      depth: STEPWELL_DEPTH,
     }),
-    [width, length, archDepth, archLen, archZ, subfloorH, coverH],
+    [slidingDoorSide, doorStart, doorWidth],
   );
 
-  if (!showFloor) return null;
+  const { subfloorGeom, coverGeom, bareBaseGeom } = useMemo(
+    () => ({
+      subfloorGeom: createCargoFloorGeometry(width, length, archDepth, archLen, archZ, subfloorH, stepwell),
+      coverGeom: createCargoFloorGeometry(width, length, archDepth, archLen, archZ, coverH, stepwell),
+      bareBaseGeom: createCargoFloorGeometry(width, length, 0, 0, 0, 0.05, stepwell),
+    }),
+    [width, length, archDepth, archLen, archZ, subfloorH, coverH, stepwell],
+  );
 
   const activeTex =
     floorMaterial === 'lvt' ? lvtTex : floorMaterial === 'altro' ? altroTex : rubberTex;
 
   return (
     <group name="camper-cargo-floor">
-      {/* Plywood subfloor layer (6 mm or 12 mm birch/marine ply) */}
-      <mesh name="cargo-subfloor-ply" geometry={subfloorGeom} position={[0, 0, 0]} receiveShadow>
-        <meshStandardMaterial color="#cfa978" roughness={0.82} metalness={0.02} />
-        <Edges threshold={30} color="#7c5d35" />
+      {/* Notched bare steel structural floor slab (keeps factory sliding-door stepwell open) */}
+      <mesh name="bare-cargo-floor-slab" geometry={bareBaseGeom} position={[0, -0.05, 0]} receiveShadow>
+        <meshStandardMaterial color="#273244" roughness={0.85} metalness={0.05} />
+        <Edges threshold={25} color="#475569" />
       </mesh>
 
-      {/* Finished top floor covering (LVT / Altro / Rubber Coin Mat) */}
-      <mesh
-        name={`cargo-floor-cover-${floorMaterial}`}
-        geometry={coverGeom}
-        position={[0, subfloorH, 0]}
-        receiveShadow
-      >
-        <meshStandardMaterial
-          map={activeTex}
-          color={meta.color}
-          roughness={meta.roughness}
-          metalness={meta.metalness}
-        />
-        <Edges threshold={30} color={meta.edgeColor} />
-      </mesh>
+      {/* Factory Mercedes-Benz Sprinter recessed sliding-door plastic stepwell */}
+      <FactoryStepwell
+        width={width}
+        side={slidingDoorSide}
+        zStart={stepwell.zStart}
+        zEnd={stepwell.zEnd}
+        depth={stepwell.depth}
+        floorTopY={showFloor ? totalH : 0}
+      />
 
-      {/* Brushed aluminium rear threshold trim strip */}
-      <mesh
-        name="cargo-floor-rear-trim"
-        position={[0, totalH - 0.001, length - 0.012]}
-        receiveShadow
-      >
-        <boxGeometry args={[width, 0.003, 0.024]} />
-        <meshStandardMaterial color="#b8c0cc" roughness={0.35} metalness={0.8} />
-      </mesh>
+      {showFloor && (
+        <>
+          {/* Plywood subfloor layer (6 mm or 12 mm birch/marine ply) */}
+          <mesh name="cargo-subfloor-ply" geometry={subfloorGeom} position={[0, 0, 0]} receiveShadow>
+            <meshStandardMaterial color="#cfa978" roughness={0.82} metalness={0.02} />
+            <Edges threshold={30} color="#7c5d35" />
+          </mesh>
+
+          {/* Finished top floor covering (LVT / Altro / Rubber Coin Mat) */}
+          <mesh
+            name={`cargo-floor-cover-${floorMaterial}`}
+            geometry={coverGeom}
+            position={[0, subfloorH, 0]}
+            receiveShadow
+          >
+            <meshStandardMaterial
+              map={activeTex}
+              color={meta.color}
+              roughness={meta.roughness}
+              metalness={meta.metalness}
+            />
+            <Edges threshold={30} color={meta.edgeColor} />
+          </mesh>
+
+          {/* Brushed aluminium rear threshold trim strip */}
+          <mesh
+            name="cargo-floor-rear-trim"
+            position={[0, totalH - 0.001, length - 0.012]}
+            receiveShadow
+          >
+            <boxGeometry args={[width, 0.003, 0.024]} />
+            <meshStandardMaterial color="#b8c0cc" roughness={0.35} metalness={0.8} />
+          </mesh>
+        </>
+      )}
     </group>
   );
 }

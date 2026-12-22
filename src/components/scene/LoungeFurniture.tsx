@@ -108,17 +108,25 @@ export function LagunTable({
   const sign = mountX < 0 ? -1 : 1;
   const alu = { color: '#cbd5e1', roughness: 0.28, metalness: 0.82, ...highlight };
   const knob = { color: '#1e293b', roughness: 0.55, metalness: 0.2 };
-  const legX = mountX - sign * 0.038;
+  // Spacer block clears the 58 mm overhanging sofa cushion so the Lagun pillar stays clear of the mattress
+  const spacerD = 0.062;
+  const plateX = mountX - sign * spacerD;
+  const legX = plateX - sign * 0.036;
   const armLen = Math.abs(legX);
 
   return (
     <group name="lagun-table">
-      {/* Slim aluminium Lagun wall mounting plate bolted to the bench base (always stays) */}
-      <mesh position={[mountX - sign * 0.008, 0.24, 0]}>
+      {/* Backing reinforcement spacer block bridging from narrowed sofa box face past the cushion overhang */}
+      <mesh position={[mountX - sign * (spacerD / 2), 0.24, 0]} castShadow receiveShadow>
+        <boxGeometry args={[spacerD, 0.21, 0.14]} />
+        <meshStandardMaterial color="#334155" roughness={0.62} metalness={0.22} />
+      </mesh>
+      {/* Slim aluminium Lagun wall mounting plate bolted to the front of the spacer block */}
+      <mesh position={[plateX - sign * 0.008, 0.24, 0]}>
         <boxGeometry args={[0.016, 0.17, 0.1]} />
         <meshStandardMaterial {...alu} />
       </mesh>
-      <mesh position={[mountX - sign * 0.022, 0.24, 0]}>
+      <mesh position={[plateX - sign * 0.022, 0.24, 0]}>
         <boxGeometry args={[0.024, 0.13, 0.055]} />
         <meshStandardMaterial color="#94a3b8" roughness={0.35} metalness={0.8} />
       </mesh>
@@ -314,6 +322,7 @@ const OUTER_ARMREST_H = TWIN_SEAT_GAP; // 446 mm tall above the cushion (= width
  */
 export function TwinLoungeBench({ item, edgeColor, plyMat, ...highlight }: FurnitureProps) {
   const bedExpanded = useVanStore((s) => s.bedExpanded);
+  const lightsSofas = useVanStore((s) => s.lightsSofas);
   const sofaCushionsMode = useVanStore((s) => s.sofaCushionsMode);
   const sofaBoxesMode = useVanStore((s) => s.sofaBoxesMode);
   const cushionMaterial = useVanStore((s) => s.cushionMaterial);
@@ -345,16 +354,27 @@ export function TwinLoungeBench({ item, edgeColor, plyMat, ...highlight }: Furni
   const cushionTop = h * 0.38 + padH / 2;
   const armrestY = cushionTop + OUTER_ARMREST_H / 2;
 
-  const boxW = w - 0.02;
+  // Shorten the sofa box slightly on the aisle side so the mattress overhangs (~58 mm)
+  const boxW = w - 0.068;
+  const boxOffsetX = outerSign * 0.024;
   const boxD = d - 0.02;
   const boxCenterY = -h * 0.12;
   const yFloor = boxCenterY - baseH / 2;
   const yBaseTop = boxCenterY + baseH / 2;
+  const ledLipH = 0.026;
+  const ledLipX = aisleSign * (w / 2 - 0.012);
+  const ledStripX = aisleSign * (w / 2 - 0.028);
+
+  // Flip-open hinged secondary top lid on Bench A forming the middle bed bridge (446 mm aisle gap)
+  const bridgeW = 0.446;
+  const bridgeT = 0.018;
+  const hingeX = aisleSign * (w / 2);
 
   return (
     <group name="twin-lounge-bench">
-      {sofaBoxesMode !== 'hidden' &&
-        (isDoorBench ? (
+      {sofaBoxesMode !== 'hidden' && (
+        <group position={[boxOffsetX, 0, 0]}>
+          {isDoorBench ? (
           (() => {
             // Front slide-out drawer cubby on the sliding-door-side sofa for the BOXIO toilet
             const cubbyW = 0.34;
@@ -428,7 +448,75 @@ export function TwinLoungeBench({ item, edgeColor, plyMat, ...highlight }: Furni
             <meshStandardMaterial {...baseMat} />
             <Edges color={boxXray ? '#38bdf8' : edgeColor} threshold={20} />
           </mesh>
-        ))}
+        )}
+        </group>
+      )}
+
+      {/* Recessed ply lip + warm LED strip tucked beneath the overhanging mattress edge */}
+      {sofaBoxesMode !== 'hidden' && (
+        <group name="sofa-under-overhang-led">
+          {/* Protective front retaining lip hiding the LED strip */}
+          <mesh position={[ledLipX, yBaseTop - ledLipH / 2, 0]} castShadow={!boxXray}>
+            <boxGeometry args={[0.012, ledLipH, boxD]} />
+            <meshStandardMaterial {...baseMat} />
+          </mesh>
+          {/* Warm LED diffuser strip recessed right inside the overhang lip */}
+          <mesh position={[ledStripX, yBaseTop - 0.004, 0]}>
+            <boxGeometry args={[0.012, 0.006, boxD - 0.04]} />
+            <meshStandardMaterial
+              color={lightsSofas ? '#ffe0a3' : '#475569'}
+              emissive={lightsSofas ? '#ffb84d' : '#000000'}
+              emissiveIntensity={lightsSofas ? 1.5 : 0}
+              roughness={0.25}
+            />
+          </mesh>
+          {lightsSofas && (
+            <pointLight
+              position={[aisleSign * (w / 2 - 0.02), yBaseTop - 0.08, 0]}
+              color="#ffe0a3"
+              intensity={0.35}
+              distance={1.6}
+              decay={2}
+            />
+          )}
+        </group>
+      )}
+
+      {/* Hinged secondary top lid on Bench A: folded under cushion in sofa mode,
+          flips open across the 446 mm aisle in bed mode to support the middle infill mattress */}
+      {!isDoorBench && sofaBoxesMode !== 'hidden' && (
+        <group name="sofa-flip-bed-bridge">
+          {/* Piano hinge rail along the aisle edge of Bench A */}
+          <mesh position={[hingeX, yBaseTop + bridgeT / 2, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.007, 0.007, boxD - 0.06, 10]} />
+            <meshStandardMaterial color="#64748b" metalness={0.8} roughness={0.3} />
+          </mesh>
+          {/* Hinged plywood bridge deck */}
+          <mesh
+            position={[
+              bedExpanded ? hingeX + aisleSign * (bridgeW / 2) : hingeX - aisleSign * (bridgeW / 2),
+              yBaseTop + bridgeT / 2,
+              0,
+            ]}
+            castShadow={!boxXray}
+            receiveShadow={!boxXray}
+          >
+            <boxGeometry args={[bridgeW, bridgeT, boxD]} />
+            <meshStandardMaterial {...baseMat} />
+            <Edges color={boxXray ? '#38bdf8' : edgeColor} threshold={20} />
+          </mesh>
+          {/* Folded drop-down support batten along the outer bridge edge in bed mode */}
+          {bedExpanded && (
+            <mesh
+              position={[hingeX + aisleSign * (bridgeW - 0.015), yBaseTop - 0.016, 0]}
+              castShadow={!boxXray}
+            >
+              <boxGeometry args={[0.022, 0.022, boxD - 0.06]} />
+              <meshStandardMaterial {...baseMat} />
+            </mesh>
+          )}
+        </group>
+      )}
 
       {sofaCushionsMode !== 'hidden' && (
         <RoundedBox

@@ -116,6 +116,7 @@ export function SleepAreaDivider({ floorY }: { floorY: number }) {
   const {
     layoutPreset,
     showSleepDivider,
+    showSleepCurtains,
     sleepCurtainsOpen,
     floorVariant,
     plyFinish,
@@ -158,7 +159,7 @@ export function SleepAreaDivider({ floorY }: { floorY: number }) {
     [outerHalfW, wingW, topY, H, taper, wingT],
   );
 
-  if (layoutPreset !== 'lengthwise-twin' || !showSleepDivider) return null;
+  if (layoutPreset !== 'lengthwise-twin' || (!showSleepDivider && !showSleepCurtains)) return null;
 
   const plyMeta = PLY_FINISH_META[plyFinish];
   const cushionMeta = CUSHION_MATERIAL_META[cushionMaterial];
@@ -170,67 +171,74 @@ export function SleepAreaDivider({ floorY }: { floorY: number }) {
   return (
     <group name="sleep-area-divider">
       {/* Tapered left & right side-wall ply wings */}
-      <mesh geometry={leftWingGeom} position={[0, 0, dividerZ]} castShadow receiveShadow>
-        <meshStandardMaterial map={plyTex} color={plyMeta.tint} roughness={plyMeta.roughness} />
-        <Edges threshold={25} color="#785a32" />
-      </mesh>
-      <mesh geometry={rightWingGeom} position={[0, 0, dividerZ]} castShadow receiveShadow>
-        <meshStandardMaterial map={plyTex} color={plyMeta.tint} roughness={plyMeta.roughness} />
-        <Edges threshold={25} color="#785a32" />
-      </mesh>
-
-      {/* Overhead brushed curtain rod spanning between the two wings */}
-      <mesh position={[0, rodY, curtainZ]} rotation={[0, 0, Math.PI / 2]} castShadow>
-        <cylinderGeometry args={[0.01, 0.01, rodHalfW * 2, 16]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.35} metalness={0.75} />
-      </mesh>
-
-      {/* Pleated privacy curtains (open or closed) */}
-      {sleepCurtainsOpen ? (
+      {showSleepDivider && (
         <>
-          <PleatedCurtain
-            xStart={-rodHalfW + 0.01}
-            xEnd={-openHalfGap}
-            height={curtainH}
-            yCenter={curtainCenterY}
-            z={curtainZ}
-            pleats={5}
-            color={cushionMeta.color}
-            texture={fabricTex}
-          />
-          <PleatedCurtain
-            xStart={openHalfGap}
-            xEnd={rodHalfW - 0.01}
-            height={curtainH}
-            yCenter={curtainCenterY}
-            z={curtainZ}
-            pleats={5}
-            color={cushionMeta.color}
-            texture={fabricTex}
-          />
+          <mesh geometry={leftWingGeom} position={[0, 0, dividerZ]} castShadow receiveShadow>
+            <meshStandardMaterial map={plyTex} color={plyMeta.tint} roughness={plyMeta.roughness} />
+            <Edges threshold={25} color="#785a32" />
+          </mesh>
+          <mesh geometry={rightWingGeom} position={[0, 0, dividerZ]} castShadow receiveShadow>
+            <meshStandardMaterial map={plyTex} color={plyMeta.tint} roughness={plyMeta.roughness} />
+            <Edges threshold={25} color="#785a32" />
+          </mesh>
         </>
-      ) : (
+      )}
+
+      {/* Overhead brushed curtain rod & pleated privacy curtains (independent toggle) */}
+      {showSleepCurtains && (
         <>
-          <PleatedCurtain
-            xStart={-rodHalfW + 0.01}
-            xEnd={-0.005}
-            height={curtainH}
-            yCenter={curtainCenterY}
-            z={curtainZ}
-            pleats={8}
-            color={cushionMeta.color}
-            texture={fabricTex}
-          />
-          <PleatedCurtain
-            xStart={0.005}
-            xEnd={rodHalfW - 0.01}
-            height={curtainH}
-            yCenter={curtainCenterY}
-            z={curtainZ}
-            pleats={8}
-            color={cushionMeta.color}
-            texture={fabricTex}
-          />
+          <mesh position={[0, rodY, curtainZ]} rotation={[0, 0, Math.PI / 2]} castShadow>
+            <cylinderGeometry args={[0.01, 0.01, rodHalfW * 2, 16]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.35} metalness={0.75} />
+          </mesh>
+
+          {sleepCurtainsOpen ? (
+            <>
+              <PleatedCurtain
+                xStart={-rodHalfW + 0.01}
+                xEnd={-openHalfGap}
+                height={curtainH}
+                yCenter={curtainCenterY}
+                z={curtainZ}
+                pleats={5}
+                color={cushionMeta.color}
+                texture={fabricTex}
+              />
+              <PleatedCurtain
+                xStart={openHalfGap}
+                xEnd={rodHalfW - 0.01}
+                height={curtainH}
+                yCenter={curtainCenterY}
+                z={curtainZ}
+                pleats={5}
+                color={cushionMeta.color}
+                texture={fabricTex}
+              />
+            </>
+          ) : (
+            <>
+              <PleatedCurtain
+                xStart={-rodHalfW + 0.01}
+                xEnd={-0.005}
+                height={curtainH}
+                yCenter={curtainCenterY}
+                z={curtainZ}
+                pleats={8}
+                color={cushionMeta.color}
+                texture={fabricTex}
+              />
+              <PleatedCurtain
+                xStart={0.005}
+                xEnd={rodHalfW - 0.01}
+                height={curtainH}
+                yCenter={curtainCenterY}
+                z={curtainZ}
+                pleats={8}
+                color={cushionMeta.color}
+                texture={fabricTex}
+              />
+            </>
+          )}
         </>
       )}
     </group>
