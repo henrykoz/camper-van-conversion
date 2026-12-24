@@ -53,8 +53,7 @@ function getComponentsForPreset(
   presetId: LayoutPresetId,
   driveSide: DriveSide,
 ): CamperComponent[] {
-  // The front lounge mirrors its seating locally. Its rear pods stay left/right.
-  const flip = driveSide === 'RHD' && presetId !== 'front-lounge' ? -1 : 1;
+  const flip = driveSide === 'RHD' ? -1 : 1;
   return LAYOUT_PRESETS[presetId].components.map((c) => ({
     ...c,
     position: {
@@ -90,6 +89,7 @@ const DEFAULT_PERSISTED_SETTINGS = {
   tableExpanded: false,
   showCabTable: false,
   galleyExtensionOpen: false,
+  sinkCoverOn: false,
   rearShowerOpen: false,
   payloadWetWater: true,
   payloadAdults: 3 as 1 | 2 | 3,
@@ -171,8 +171,10 @@ interface VanState {
   tableExpanded: boolean;
   /** Removable pedestal table between swiveled front cab seats */
   showCabTable: boolean;
-  /** Flip-up worktop extension leaf on kitchen galley / fridge run */
+  /** Flip-up worktop extension leaf on kitchen galley / under-hob pull-out prep board in Long Twin */
   galleyExtensionOpen: boolean;
+  /** Flush drop-in hardwood cutting board covering the recessed galley sink */
+  sinkCoverOn: boolean;
   /** Rear-door outdoor shower wand, curtain frame & teak mat */
   rearShowerOpen: boolean;
   /** Payload calculator settings */
@@ -231,6 +233,7 @@ interface VanState {
   // Camera
   cameraPreset: CameraPreset;
   cameraRequestCount: number;
+  screenshotRequestCount: number;
 
   // Interior components & layout preset
   layoutPreset: LayoutPresetId;
@@ -251,6 +254,7 @@ interface VanState {
   setTableExpanded: (expanded: boolean) => void;
   setShowCabTable: (show: boolean) => void;
   setGalleyExtensionOpen: (open: boolean) => void;
+  setSinkCoverOn: (on: boolean) => void;
   setRearShowerOpen: (open: boolean) => void;
   setPayloadWetWater: (wet: boolean) => void;
   setPayloadAdults: (adults: 1 | 2 | 3) => void;
@@ -303,6 +307,7 @@ interface VanState {
   setActiveTab: (tab: WorkbenchTab) => void;
   setWorkbenchCollapsed: (collapsed: boolean) => void;
   setCameraPreset: (preset: CameraPreset) => void;
+  requestScreenshot: () => void;
   setLayoutPreset: (presetId: LayoutPresetId) => void;
   toggleComponentVisibility: (id: string) => void;
   setAllComponentsVisible: (visible: boolean) => void;
@@ -336,6 +341,7 @@ export const useVanStore = create<VanState>()(
       uiHidden: false,
 
       cameraRequestCount: 0,
+      screenshotRequestCount: 0,
 
       components: getComponentsForPreset(
         DEFAULT_PERSISTED_SETTINGS.layoutPreset,
@@ -346,7 +352,6 @@ export const useVanStore = create<VanState>()(
   setDriveSide: (driveSide) =>
     set((state) => {
       if (state.driveSide === driveSide) return state;
-      if (state.layoutPreset === 'front-lounge') return { driveSide };
       return {
         driveSide,
         components: state.components.map((c) => ({
@@ -377,6 +382,7 @@ export const useVanStore = create<VanState>()(
   setTableExpanded: (tableExpanded) => set({ tableExpanded }),
   setShowCabTable: (showCabTable) => set({ showCabTable }),
   setGalleyExtensionOpen: (galleyExtensionOpen) => set({ galleyExtensionOpen }),
+  setSinkCoverOn: (sinkCoverOn) => set({ sinkCoverOn }),
   setRearShowerOpen: (rearShowerOpen) =>
     set((state) => {
       if (!rearShowerOpen) return { rearShowerOpen: false };
@@ -499,6 +505,11 @@ export const useVanStore = create<VanState>()(
       cameraRequestCount: state.cameraRequestCount + 1,
     })),
 
+  requestScreenshot: () =>
+    set((state) => ({
+      screenshotRequestCount: state.screenshotRequestCount + 1,
+    })),
+
   setLayoutPreset: (layoutPreset) =>
     set((state) => ({
       layoutPreset,
@@ -506,6 +517,7 @@ export const useVanStore = create<VanState>()(
       toiletSlidOut: false,
       tableExpanded: false,
       galleyExtensionOpen: false,
+      sinkCoverOn: false,
       rearShowerOpen: false,
       components: getComponentsForPreset(layoutPreset, state.driveSide),
       selectedComponentId: null,
@@ -552,6 +564,7 @@ export const useVanStore = create<VanState>()(
       toiletSlidOut: false,
       tableExpanded: false,
       galleyExtensionOpen: false,
+      sinkCoverOn: false,
       rearShowerOpen: false,
       itemModes: {},
       components: getComponentsForPreset(state.layoutPreset, state.driveSide),
@@ -580,7 +593,7 @@ export const useVanStore = create<VanState>()(
     }),
     {
       name: 'esprinter-camper-visualizer-settings',
-      version: 2,
+      version: 4,
       migrate: (persistedState, version) => {
         const state = (persistedState ?? {}) as Partial<PersistedVanState>;
         if (version < 2 && state.componentOverrides) {
@@ -588,6 +601,9 @@ export const useVanStore = create<VanState>()(
           delete next['middle-infill'];
           delete next['electrical-box'];
           state.componentOverrides = next;
+        }
+        if (version < 4 && state.layoutPreset === 'front-lounge') {
+          delete state.componentOverrides;
         }
         return state;
       },

@@ -322,12 +322,13 @@ export function ScalePeople({ floorY }: { floorY: number }) {
   if (peoplePose === 'cooking') {
     // Face directly into the kitchen galley counter/sink/hob (1.85 m tall adult)
     if (isFrontLounge) {
+      const kSide = driveSide === 'RHD' ? -1 : 1;
       return (
         <group name="scale-people-cooking-front">
           <PersonSilhouette
             pose="cooking"
-            position={[0.06, 0, 2.4]}
-            rotation={[0, Math.PI / 2, 0]}
+            position={[kSide * 0.06, 0, 2.35]}
+            rotation={[0, kSide * (Math.PI / 2), 0]}
             scale={TALL_SCALE}
           />
         </group>
@@ -406,11 +407,19 @@ export function ScalePeople({ floorY }: { floorY: number }) {
     );
   }
 
-  // Front L-Lounge bed pose
+  // Front L-Lounge bed pose (shifted slightly toward solid wall so feet clear extended kitchen)
   return (
     <group name="scale-people-bed-front">
-      <PersonSilhouette pose="lying" position={[-0.34, 0.54, 1.02]} scale={TALL_SCALE} />
-      <PersonSilhouette pose="lying" position={[0.34, 0.54, 1.02]} scale={0.94} />
+      <PersonSilhouette
+        pose="lying"
+        position={[bunkSideSign * 0.42, 0.54, 1.02]}
+        scale={TALL_SCALE}
+      />
+      <PersonSilhouette
+        pose="lying"
+        position={[-bunkSideSign * 0.16, 0.54, 1.02]}
+        scale={0.94}
+      />
       {bunkOpen && (
         <PersonSilhouette
           pose="lying"

@@ -56,6 +56,13 @@ export function getEstimatedSpecs(item: CamperComponent): EstimatedComponentSpec
         materialNote: 'Tapered upper locker contoured to eSprinter H2 wall',
       };
     }
+    case 'wardrobe':
+      return {
+        thickness: '15 mm lightweight ply',
+        weightKg: '~26 kg',
+        weightKgNum: 26,
+        materialNote: 'Floor-to-ceiling contoured wardrobe with hanging rail & utility plinth',
+      };
     case 'bench': {
       const w = Math.round(volLiters * 0.048 + 6);
       return {

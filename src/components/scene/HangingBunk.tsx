@@ -107,6 +107,7 @@ export function HangingBunk({ floorY }: { floorY: number }) {
     cushionMaterial,
     showCeilingLining,
     showWallLining,
+    shell,
     lightsSofas,
   } = useVanStore();
   const carpetTex = useUpholsteryTexture();
@@ -273,8 +274,15 @@ export function HangingBunk({ floorY }: { floorY: number }) {
         </group>
       )}
 
-      {/* Upper bunk bedside reading light + USB-C port + stash pocket */}
+      {/* Upper bunk bedside reading light + USB-C port + stash pocket (tied to wall visibility) */}
       {!hangingBunkFolded && (() => {
+        const bunkWallMode = sideSign < 0 ? shell.leftWall : shell.rightWall;
+        if (bunkWallMode === 'hidden') return null;
+        const xray = bunkWallMode === 'xray';
+        const xrayMat = xray
+          ? { transparent: true, opacity: 0.22, depthWrite: false }
+          : {};
+
         const nookY = bunkY + frameH + mattressH + 0.18;
         const nookZ = bunkCenterZ + bunkLen * 0.34;
         const nookWallX =
@@ -282,14 +290,14 @@ export function HangingBunk({ floorY }: { floorY: number }) {
         return (
           <group name="bunk-bedside-nook" position={[nookWallX, nookY, nookZ]}>
             {/* Slim stash pocket housing */}
-            <mesh castShadow>
+            <mesh castShadow={!xray}>
               <boxGeometry args={[0.024, 0.12, 0.22]} />
-              <meshStandardMaterial color="#1e293b" roughness={0.65} metalness={0.2} />
+              <meshStandardMaterial color="#1e293b" roughness={0.65} metalness={0.2} {...xrayMat} />
             </mesh>
             {/* Pocket front lip */}
             <mesh position={[-sideSign * 0.018, -0.025, 0]}>
               <boxGeometry args={[0.008, 0.065, 0.2]} />
-              <meshStandardMaterial color="#334155" roughness={0.75} />
+              <meshStandardMaterial color="#334155" roughness={0.75} {...xrayMat} />
             </mesh>
             {/* USB-C charging port indicator */}
             <mesh position={[-sideSign * 0.014, 0.032, -0.06]}>
@@ -298,6 +306,7 @@ export function HangingBunk({ floorY }: { floorY: number }) {
                 color="#38bdf8"
                 emissive="#0ea5e9"
                 emissiveIntensity={lightsSofas ? 0.9 : 0.15}
+                {...xrayMat}
               />
             </mesh>
             {/* Warm reading lamp head */}
@@ -308,6 +317,7 @@ export function HangingBunk({ floorY }: { floorY: number }) {
                 emissive={lightsSofas ? '#ffb84d' : '#000000'}
                 emissiveIntensity={lightsSofas ? 1.5 : 0}
                 roughness={0.25}
+                {...xrayMat}
               />
             </mesh>
           </group>

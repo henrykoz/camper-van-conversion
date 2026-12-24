@@ -63,6 +63,8 @@ export function InspectorPanel() {
     setTableExpanded,
     galleyExtensionOpen,
     setGalleyExtensionOpen,
+    sinkCoverOn,
+    setSinkCoverOn,
     toiletSlidOut,
     setToiletSlidOut,
     plyFinish,
@@ -100,6 +102,7 @@ export function InspectorPanel() {
   const hasGeneralPly =
     selected.visualType === 'overheadCabinet' ||
     selected.visualType === 'bungeeRack' ||
+    selected.visualType === 'wardrobe' ||
     selected.visualType === 'bed';
   const isToiletInLongTwin =
     selected.visualType === 'boxioToilet' && layoutPreset === 'lengthwise-twin';
@@ -203,15 +206,41 @@ export function InspectorPanel() {
           />
         )}
 
-        {(selected.visualType === 'galley' || selected.visualType === 'fridgeUnit') && (
+        {(selected.visualType === 'galley' ||
+          (selected.visualType === 'fridgeUnit' &&
+            layoutPreset === 'transverse')) && (
           <SegmentedControl
-            label="Galley Prep Extension"
-            options={[
-              { id: 'folded', label: 'Folded' },
-              { id: 'open', label: 'Open' },
-            ]}
+            label={
+              layoutPreset === 'transverse'
+                ? 'Galley Prep Extension'
+                : 'Pull-Out Prep Board'
+            }
+            options={
+              layoutPreset === 'transverse'
+                ? [
+                    { id: 'folded', label: 'Folded' },
+                    { id: 'open', label: 'Open' },
+                  ]
+                : [
+                    { id: 'folded', label: 'Stowed' },
+                    { id: 'open', label: 'Slide Out' },
+                  ]
+            }
             value={galleyExtensionOpen ? 'open' : 'folded'}
             onChange={(v) => setGalleyExtensionOpen(v === 'open')}
+            accent="amber"
+          />
+        )}
+
+        {selected.visualType === 'galley' && (
+          <SegmentedControl
+            label="Sink Cutting Board"
+            options={[
+              { id: 'off', label: 'Off' },
+              { id: 'on', label: 'On' },
+            ]}
+            value={sinkCoverOn ? 'on' : 'off'}
+            onChange={(v) => setSinkCoverOn(v === 'on')}
             accent="amber"
           />
         )}

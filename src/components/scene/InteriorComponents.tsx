@@ -1282,14 +1282,135 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
             <meshStandardMaterial {...shellMat} />
             <Edges color={edgeColor} threshold={20} />
           </mesh>
-          {[-d * 0.26, d * 0.26].map((lz) => (
-            <mesh key={lz} position={[inwardSign * (w / 2 + 0.006), -h * 0.26, lz]}>
-              <boxGeometry args={[0.012, 0.025, 0.09]} />
-              <meshStandardMaterial color="#64748b" metalness={0.6} roughness={0.3} />
-            </mesh>
-          ))}
+          {/* 4-door extended locker (front-lounge 1,925 mm) vs standard 2-door */}
+          {d > 1.6 ? (
+            <>
+              {[-0.25, 0, 0.25].map((f) => (
+                <mesh key={`seam-${f}`} position={[inwardSign * (w / 2 + 0.002), 0, f * d]}>
+                  <boxGeometry args={[0.004, h - 0.02, 0.004]} />
+                  <meshStandardMaterial color="#4a3820" roughness={0.8} />
+                </mesh>
+              ))}
+              {[-0.375, -0.125, 0.125, 0.375].map((f) => (
+                <mesh key={`latch-${f}`} position={[inwardSign * (w / 2 + 0.006), -h * 0.26, f * d]}>
+                  <boxGeometry args={[0.012, 0.025, 0.09]} />
+                  <meshStandardMaterial color="#64748b" metalness={0.6} roughness={0.3} />
+                </mesh>
+              ))}
+            </>
+          ) : (
+            [-d * 0.26, d * 0.26].map((lz) => (
+              <mesh key={lz} position={[inwardSign * (w / 2 + 0.006), -h * 0.26, lz]}>
+                <boxGeometry args={[0.012, 0.025, 0.09]} />
+                <meshStandardMaterial color="#64748b" metalness={0.6} roughness={0.3} />
+              </mesh>
+            ))
+          )}
         </>
       )}
+
+      {item.visualType === 'wardrobe' && (() => {
+        const ceilingH = mm(specs.interiorHeight);
+        const panelHalf = (mm(specs.roofWidth) - 0.02) / 2;
+        const ceilingUndersideAt = (worldX: number) => {
+          const u = Math.max(-1, Math.min(1, worldX / panelHalf));
+          const archY = 0.035 * (1 - 0.35 * u * u);
+          return ceilingH + 0.02 + archY - (showCeilingLining ? 0.04 : 0.008);
+        };
+        const yBot = -h / 2;
+        const aisleX = inwardSign * (w / 2);
+        const outerBaseX = -inwardSign * (w / 2);
+        const plinthH = Math.max(0, mm(arch.height + 30) - floorY);
+        const plinthTopLocalY = yBot + plinthH;
+        const archStep = 0.21; // clears rear wheel arch + bevel
+        const outerPlinthX = outerBaseX + inwardSign * archStep;
+        const outerXAt = (localY: number) => {
+          const worldY = Math.max(0, floorY + (localY + h / 2));
+          return outerBaseX + inwardSign * wallInwardAt(worldY, ceilingH, wallTaper);
+        };
+        const aisleTop = ceilingUndersideAt(cx + aisleX) - cy - floorY - 0.002;
+        let outerTop = ceilingUndersideAt(cx + outerBaseX + inwardSign * wallTaper) - cy - floorY - 0.002;
+        for (let i = 0; i < 4; i++) {
+          outerTop = ceilingUndersideAt(cx + outerXAt(outerTop)) - cy - floorY - 0.002;
+        }
+        const steps = 14;
+        const shape = new THREE.Shape();
+        if (inwardSign === 1) {
+          shape.moveTo(outerPlinthX, yBot);
+          shape.lineTo(aisleX, yBot);
+          shape.lineTo(aisleX, aisleTop);
+          shape.lineTo(outerXAt(outerTop), outerTop);
+          for (let i = steps - 1; i >= 0; i--) {
+            const ly = plinthTopLocalY + ((outerTop - plinthTopLocalY) * i) / steps;
+            shape.lineTo(outerXAt(ly), ly);
+          }
+          shape.lineTo(outerPlinthX, plinthTopLocalY);
+        } else {
+          shape.moveTo(aisleX, yBot);
+          shape.lineTo(outerPlinthX, yBot);
+          shape.lineTo(outerPlinthX, plinthTopLocalY);
+          for (let i = 0; i <= steps; i++) {
+            const ly = plinthTopLocalY + ((outerTop - plinthTopLocalY) * i) / steps;
+            shape.lineTo(outerXAt(ly), ly);
+          }
+          shape.lineTo(aisleX, aisleTop);
+        }
+        shape.closePath();
+
+        const geom = new THREE.ExtrudeGeometry(shape, {
+          depth: d - 0.008,
+          bevelEnabled: false,
+        });
+        geom.translate(0, 0, -(d - 0.008) / 2);
+        geom.computeVertexNormals();
+
+        const upperDoorH = Math.max(0.5, aisleTop - yBot - 0.43);
+        const upperDoorY = yBot + 0.4 + upperDoorH / 2;
+        const lowerDoorH = 0.36;
+        const lowerDoorY = yBot + 0.02 + lowerDoorH / 2;
+        const doorX = aisleX + inwardSign * 0.005;
+
+        return (
+          <group name="wardrobe-closet">
+            {/* Contoured floor-to-ceiling marine-ply carcass */}
+            <mesh geometry={geom} castShadow={!itemXray} receiveShadow={!itemXray}>
+              <meshStandardMaterial {...shellMat} />
+              <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
+            </mesh>
+            {/* Upper hanging wardrobe door + vertical brushed handle */}
+            <mesh position={[doorX, upperDoorY, 0]} castShadow={!itemXray} receiveShadow={!itemXray}>
+              <boxGeometry args={[0.014, upperDoorH, d - 0.036]} />
+              <meshStandardMaterial {...shellMat} />
+              <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
+            </mesh>
+            <mesh position={[doorX + inwardSign * 0.016, yBot + 0.96, -d * 0.32]}>
+              <boxGeometry args={[0.016, 0.18, 0.02]} />
+              <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.28} />
+            </mesh>
+            {/* Lower ventilated utility access door (houses water heater) */}
+            <mesh position={[doorX, lowerDoorY, 0]} castShadow={!itemXray} receiveShadow={!itemXray}>
+              <boxGeometry args={[0.014, lowerDoorH, d - 0.036]} />
+              <meshStandardMaterial {...shellMat} />
+              <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
+            </mesh>
+            {[-0.08, 0, 0.08].map((ly) => (
+              <mesh key={`louver-${ly}`} position={[doorX + inwardSign * 0.01, lowerDoorY + ly, 0]}>
+                <boxGeometry args={[0.005, 0.016, d * 0.56]} />
+                <meshStandardMaterial color="#1e293b" roughness={0.6} />
+              </mesh>
+            ))}
+            {/* Internal shelf above utility bay & chrome clothes rail (visible in X-Ray) */}
+            <mesh position={[inwardSign * (archStep / 2), yBot + 0.39, 0]}>
+              <boxGeometry args={[w - archStep - 0.03, 0.018, d - 0.03]} />
+              <meshStandardMaterial {...shellMat} />
+            </mesh>
+            <mesh position={[inwardSign * 0.06, yBot + 1.48, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.013, 0.013, d - 0.06, 12]} />
+              <meshStandardMaterial color="#cbd5e1" metalness={0.88} roughness={0.22} />
+            </mesh>
+          </group>
+        );
+      })()}
 
       {item.visualType === 'bungeeRack' && taperedSideGeom && (() => {
         // Three equal bays with a proper full ply front panel & rounded-rectangle cutouts
@@ -1873,33 +1994,57 @@ export function InteriorComponents() {
 
   const visibleComponents = components.filter((item) => item.visible);
   const galley = visibleComponents.find((c) => c.visualType === 'galley');
-  const fridgeUnit = visibleComponents.find((c) => c.visualType === 'fridgeUnit');
 
-  // Merge galley + adjacent built-in fridge unit into one seamless countertop slab
+  // Merge galley + contiguous aligned kitchen drawer pods / fridge unit into one seamless countertop slab
   const mergedWorktop = useMemo(() => {
-    if (!galley || !fridgeUnit) return null;
-    if (
-      Math.abs(galley.position.x - fridgeUnit.position.x) > 5 ||
-      Math.abs(galley.position.y - fridgeUnit.position.y) > 5 ||
-      Math.abs(galley.dimensions.width - fridgeUnit.dimensions.width) > 5 ||
-      Math.abs(galley.dimensions.height - fridgeUnit.dimensions.height) > 5
-    ) {
-      return null;
-    }
-    const gStart = galley.position.z;
-    const gEnd = gStart + galley.dimensions.depth;
-    const fStart = fridgeUnit.position.z;
-    const fEnd = fStart + fridgeUnit.dimensions.depth;
-    const gap = Math.max(fStart - gEnd, gStart - fEnd);
-    if (gap > 20) return null;
+    if (!galley) return null;
+    const aligned = visibleComponents
+      .filter(
+        (c) =>
+          (c.visualType === 'galley' ||
+            c.visualType === 'storagePod' ||
+            c.visualType === 'fridgeUnit') &&
+          Math.abs(c.position.x - galley.position.x) <= 5 &&
+          Math.abs(c.position.y - galley.position.y) <= 5 &&
+          Math.abs(c.dimensions.width - galley.dimensions.width) <= 5 &&
+          Math.abs(c.dimensions.height - galley.dimensions.height) <= 5,
+      )
+      .sort((a, b) => a.position.z - b.position.z);
 
-    const minZ = Math.min(gStart, fStart);
-    const maxZ = Math.max(gEnd, fEnd);
+    if (aligned.length < 2) return null;
+    // Keep only the contiguous run that contains `galley` (gap <= 20 mm)
+    const galleyIdx = aligned.findIndex((c) => c.id === galley.id);
+    if (galleyIdx === -1) return null;
+    let startIdx = galleyIdx;
+    while (startIdx > 0) {
+      const prev = aligned[startIdx - 1];
+      const curr = aligned[startIdx];
+      if (curr.position.z - (prev.position.z + prev.dimensions.depth) <= 20) {
+        startIdx--;
+      } else {
+        break;
+      }
+    }
+    let endIdx = galleyIdx;
+    while (endIdx < aligned.length - 1) {
+      const curr = aligned[endIdx];
+      const next = aligned[endIdx + 1];
+      if (next.position.z - (curr.position.z + curr.dimensions.depth) <= 20) {
+        endIdx++;
+      } else {
+        break;
+      }
+    }
+    const run = aligned.slice(startIdx, endIdx + 1);
+    if (run.length < 2) return null;
+
+    const minZ = run[0].position.z;
+    const maxZ = Math.max(...run.map((c) => c.position.z + c.dimensions.depth));
     const mergedCenterZ = (minZ + maxZ) / 2;
     const gInwardSign = galley.position.x < 0 ? 1 : -1;
     const sinkWorldZ = galley.position.z + galley.dimensions.depth * 0.26; // gCenterZ - d * 0.24
     return {
-      ids: new Set([galley.id, fridgeUnit.id]),
+      ids: new Set(run.map((c) => c.id)),
       x: mm(galley.position.x),
       y: mm(galley.position.y + galley.dimensions.height) - 0.02,
       z: mm(mergedCenterZ),
@@ -1912,11 +2057,9 @@ export function InteriorComponents() {
         d: SINK_INNER_D,
         r: 0.018,
       },
-      xray:
-        (itemModes[galley.id] ?? 'solid') === 'xray' &&
-        (itemModes[fridgeUnit.id] ?? 'solid') === 'xray',
+      xray: run.every((c) => (itemModes[c.id] ?? 'solid') === 'xray'),
     };
-  }, [galley, fridgeUnit, itemModes]);
+  }, [galley, visibleComponents, itemModes]);
 
   const mergedWorktopGeom = useMemo(() => {
     if (!mergedWorktop) return null;

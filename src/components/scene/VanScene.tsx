@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import * as THREE from 'three';
 import { Canvas, useThree } from '@react-three/fiber';
 import { ContactShadows, Grid, OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
@@ -7,7 +8,7 @@ import { CameraPreset, useVanStore } from '../../store/useVanStore';
 import { ESprinterShell } from './ESprinterShell';
 import { InteriorComponents } from './InteriorComponents';
 import { DimensionGuides } from './DimensionGuides';
-import { getFloorHeightM } from './CargoFloor';
+import { getFloorHeightM, getFloorHeightMm } from './CargoFloor';
 
 function getCameraPresets(driveSide: 'LHD' | 'RHD'): Record<
   CameraPreset,
@@ -57,6 +58,175 @@ function CameraRig() {
   );
 }
 
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  const cr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + cr, y);
+  ctx.lineTo(x + w - cr, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + cr);
+  ctx.lineTo(x + w, y + h - cr);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - cr, y + h);
+  ctx.lineTo(x + cr, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - cr);
+  ctx.lineTo(x, y + cr);
+  ctx.quadraticCurveTo(x, y, x + cr, y);
+  ctx.closePath();
+}
+
+function formatFilenameTimestamp(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(
+    date.getHours(),
+  )}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+}
+
+function triggerPngDownload(canvas: HTMLCanvasElement, filename: string) {
+  const downloadUrl = (url: string, revoke: boolean) => {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    if (revoke) {
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  };
+
+  if (typeof canvas.toBlob === 'function') {
+    canvas.toBlob((blob) => {
+      if (blob) {
+        downloadUrl(URL.createObjectURL(blob), true);
+      } else {
+        downloadUrl(canvas.toDataURL('image/png'), false);
+      }
+    }, 'image/png');
+  } else {
+    downloadUrl(canvas.toDataURL('image/png'), false);
+  }
+}
+
+function ScreenshotCapture() {
+  const { gl, scene, camera } = useThree();
+  const screenshotRequestCount = useVanStore((s) => s.screenshotRequestCount);
+  const lastHandledRef = useRef(useVanStore.getState().screenshotRequestCount);
+
+  useEffect(() => {
+    if (screenshotRequestCount === lastHandledRef.current) return;
+    lastHandledRef.current = screenshotRequestCount;
+
+    const state = useVanStore.getState();
+
+    // Render synchronously so we always capture the fresh current frame
+    gl.render(scene, camera);
+
+    const srcCanvas = gl.domElement;
+    const width = srcCanvas.width;
+    const height = srcCanvas.height;
+    if (width === 0 || height === 0) return;
+
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = width;
+    outCanvas.height = height;
+    const ctx = outCanvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.drawImage(srcCanvas, 0, 0, width, height);
+
+    // Composite crisp dimension callout pills when Dims are enabled
+    if (state.showDimensions) {
+      const specs = ESPRINTER_L2H2_SPECS[state.floorVariant];
+      const floorMm = getFloorHeightMm(
+        state.showFloor,
+        state.subfloorThickness,
+        state.floorMaterial,
+      );
+      const floorY = mm(floorMm);
+      const effectiveHeightMm = specs.interiorHeight - floorMm;
+      const L = mm(specs.cargoLength);
+      const halfLen = L / 2;
+      const W = mm(specs.maxWidth);
+      const halfW = W / 2;
+      const H = mm(specs.interiorHeight);
+      const archZ = mm(specs.wheelArch.centerFromBulkhead);
+
+      const dpr = width / Math.max(1, srcCanvas.clientWidth || width);
+      const fontSize = Math.round(11 * dpr);
+      const padX = Math.round(7 * dpr);
+      const padY = Math.round(4 * dpr);
+      const radius = Math.round(5 * dpr);
+
+      const labels: { pos: [number, number, number]; text: string; stroke: string }[] = [
+        {
+          pos: [halfW + 0.28, 0.02, L / 2 - halfLen],
+          text: `${specs.cargoLength.toLocaleString()} mm length`,
+          stroke: 'rgba(56, 189, 248, 0.55)',
+        },
+        {
+          pos: [0, 0.02, L + 0.26 - halfLen],
+          text: `${specs.maxWidth.toLocaleString()} mm width`,
+          stroke: 'rgba(56, 189, 248, 0.55)',
+        },
+        {
+          pos: [0, 0.38, archZ - halfLen],
+          text: `${specs.wheelArch.betweenWidth.toLocaleString()} mm between arches`,
+          stroke: 'rgba(245, 158, 11, 0.6)',
+        },
+        {
+          pos: [-halfW - 0.24, (floorY + H) / 2, L - halfLen],
+          text:
+            floorMm > 0
+              ? `${effectiveHeightMm.toLocaleString()} mm height (−${floorMm} mm floor)`
+              : `${specs.interiorHeight.toLocaleString()} mm height`,
+          stroke: 'rgba(56, 189, 248, 0.55)',
+        },
+      ];
+
+      ctx.font = `500 ${fontSize}px "JetBrains Mono", ui-monospace, SFMono-Regular, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      for (const item of labels) {
+        const projected = new THREE.Vector3(...item.pos).project(camera);
+        if (projected.z < -1 || projected.z > 1) continue;
+
+        const sx = (projected.x * 0.5 + 0.5) * width;
+        const sy = (-projected.y * 0.5 + 0.5) * height;
+        const textW = ctx.measureText(item.text).width;
+        const pillW = textW + padX * 2;
+        const pillH = fontSize + padY * 2;
+        const rx = sx - pillW / 2;
+        const ry = sy - pillH / 2;
+
+        if (rx + pillW < 0 || rx > width || ry + pillH < 0 || ry > height) continue;
+
+        drawRoundedRectPath(ctx, rx, ry, pillW, pillH, radius);
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.86)';
+        ctx.fill();
+        ctx.lineWidth = Math.max(1, dpr);
+        ctx.strokeStyle = item.stroke;
+        ctx.stroke();
+
+        ctx.fillStyle = '#7dd3fc';
+        ctx.fillText(item.text, sx, sy + 0.5 * dpr);
+      }
+    }
+
+    const timestamp = formatFilenameTimestamp(new Date());
+    const filename = `esprinter-l2h2-${state.layoutPreset}-${state.cameraPreset}-${timestamp}.png`;
+    triggerPngDownload(outCanvas, filename);
+  }, [gl, scene, camera, screenshotRequestCount]);
+
+  return null;
+}
+
 export function VanScene() {
   const floorVariant = useVanStore((s) => s.floorVariant);
   const showGrid = useVanStore((s) => s.showGrid);
@@ -97,6 +267,7 @@ export function VanScene() {
       <directionalLight position={[-4, 4, -4]} intensity={0.4} color="#bae6fd" />
 
       <CameraRig />
+      <ScreenshotCapture />
 
       {/* Center the cargo area around world origin [0, 0, 0] */}
       <group position={[0, 0, -halfLen]}>

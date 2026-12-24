@@ -39,6 +39,8 @@ export function LiveActionDock() {
     setShowCabTable,
     galleyExtensionOpen,
     setGalleyExtensionOpen,
+    sinkCoverOn,
+    setSinkCoverOn,
     rearShowerOpen,
     setRearShowerOpen,
     showHangingBunk,
@@ -192,8 +194,12 @@ export function LiveActionDock() {
               <span>Hide UI</span>
               <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-200">H</kbd>
             </div>
-            <div className="col-span-2 flex items-center justify-between gap-2 text-slate-400">
-              <span>Deselect / Show UI</span>
+            <div className="flex items-center justify-between gap-2 text-slate-400">
+              <span>Save PNG</span>
+              <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-200">P</kbd>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-slate-400">
+              <span>Reset / UI</span>
               <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-slate-200">Esc</kbd>
             </div>
           </div>
@@ -262,9 +268,27 @@ export function LiveActionDock() {
               ? 'bg-amber-400/20 text-amber-200 ring-1 ring-amber-400/40'
               : 'text-slate-300 hover:bg-slate-800 hover:text-white'
           }`}
-          title="Flip up kitchen galley prep worktop extension"
+          title={
+            layoutPreset === 'transverse'
+              ? 'Flip up kitchen galley prep worktop extension'
+              : 'Slide out under-hob telescopic prep board'
+          }
         >
-          <span>Prep Leaf</span>
+          <span>{layoutPreset === 'transverse' ? 'Prep Leaf' : 'Prep Board'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSinkCoverOn(!sinkCoverOn)}
+          aria-pressed={sinkCoverOn}
+          className={`flex items-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-medium transition-colors ${
+            sinkCoverOn
+              ? 'bg-amber-400/20 text-amber-200 ring-1 ring-amber-400/40'
+              : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+          }`}
+          title="Place flush hardwood cutting board cover over the sink"
+        >
+          <span>Sink Cover</span>
         </button>
 
         {hasToiletToggle && (

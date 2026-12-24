@@ -223,6 +223,7 @@ export function ContextMenu() {
 
             {(menuItem.visualType === 'overheadCabinet' ||
               menuItem.visualType === 'bungeeRack' ||
+              menuItem.visualType === 'wardrobe' ||
               menuItem.visualType === 'bed') && (
               <SwatchGrid
                 label="Wood Coat"

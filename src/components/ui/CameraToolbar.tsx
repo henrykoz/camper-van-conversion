@@ -1,6 +1,9 @@
+import { useEffect, useRef, useState } from 'react';
 import {
   Box,
   Camera,
+  Check,
+  Download,
   Eye,
   EyeOff,
   Grid3X3,
@@ -27,6 +30,8 @@ export function CameraToolbar() {
     floorMaterial,
     cameraPreset,
     setCameraPreset,
+    screenshotRequestCount,
+    requestScreenshot,
     showGrid,
     setShowGrid,
     showDimensions,
@@ -35,17 +40,62 @@ export function CameraToolbar() {
     setUiHidden,
   } = useVanStore();
 
+  const [justSaved, setJustSaved] = useState(false);
+  const lastSavedCountRef = useRef(screenshotRequestCount);
+  const savedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (screenshotRequestCount === lastSavedCountRef.current) return;
+    lastSavedCountRef.current = screenshotRequestCount;
+    setJustSaved(true);
+    if (savedTimerRef.current !== null) {
+      window.clearTimeout(savedTimerRef.current);
+    }
+    savedTimerRef.current = window.setTimeout(() => {
+      setJustSaved(false);
+      savedTimerRef.current = null;
+    }, 1500);
+  }, [screenshotRequestCount]);
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current);
+      }
+    };
+  }, []);
+
   if (uiHidden) {
     return (
-      <button
-        type="button"
-        onClick={() => setUiHidden(false)}
-        className="fixed right-3 top-3 z-30 flex items-center gap-1.5 rounded-xl border border-slate-700/90 bg-slate-900/85 px-3 py-1.5 text-xs font-medium text-slate-200 shadow-lg backdrop-blur-md transition-colors hover:border-sky-500/50 hover:text-sky-300"
-        title="Show UI (H or Esc)"
-      >
-        <Eye className="h-3.5 w-3.5 text-sky-400" />
-        <span>Show UI (H)</span>
-      </button>
+      <div className="fixed right-3 top-3 z-30 flex items-center gap-1 rounded-xl border border-slate-700/90 bg-slate-900/85 p-1 shadow-lg backdrop-blur-md">
+        <button
+          type="button"
+          onClick={requestScreenshot}
+          className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+            justSaved
+              ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40'
+              : 'text-slate-200 hover:bg-slate-800 hover:text-sky-300'
+          }`}
+          title="Save current view as PNG (P)"
+        >
+          {justSaved ? (
+            <Check className="h-3.5 w-3.5" />
+          ) : (
+            <Download className="h-3.5 w-3.5 text-sky-400" />
+          )}
+          <span>{justSaved ? 'Saved' : 'PNG'}</span>
+        </button>
+        <div className="mx-0.5 h-4 w-px bg-slate-700/80" />
+        <button
+          type="button"
+          onClick={() => setUiHidden(false)}
+          className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-800 hover:text-sky-300"
+          title="Show UI (H or Esc)"
+        >
+          <Eye className="h-3.5 w-3.5 text-sky-400" />
+          <span>Show UI (H)</span>
+        </button>
+      </div>
     );
   }
 
@@ -137,6 +187,23 @@ export function CameraToolbar() {
           <span className="hidden md:inline">Dims</span>
         </button>
         <div className="mx-0.5 h-5 w-px bg-slate-800" />
+        <button
+          type="button"
+          onClick={requestScreenshot}
+          className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+            justSaved
+              ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40'
+              : 'text-slate-300 hover:bg-slate-800/70 hover:text-sky-300'
+          }`}
+          title="Save current view as PNG (P)"
+        >
+          {justSaved ? (
+            <Check className="h-3.5 w-3.5" />
+          ) : (
+            <Download className="h-3.5 w-3.5" />
+          )}
+          <span className="hidden md:inline">{justSaved ? 'Saved' : 'PNG'}</span>
+        </button>
         <button
           type="button"
           onClick={() => setUiHidden(true)}

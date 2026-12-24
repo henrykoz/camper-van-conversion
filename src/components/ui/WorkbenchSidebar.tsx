@@ -193,6 +193,8 @@ export function WorkbenchSidebar() {
     setShowCabTable,
     galleyExtensionOpen,
     setGalleyExtensionOpen,
+    sinkCoverOn,
+    setSinkCoverOn,
     rearShowerOpen,
     setRearShowerOpen,
     payloadWetWater,
@@ -632,13 +634,34 @@ export function WorkbenchSidebar() {
                 />
               )}
               <SegmentedControl
-                label="Galley Prep Leaf"
-                options={[
-                  { id: 'folded', label: 'Folded' },
-                  { id: 'open', label: 'Open' },
-                ]}
+                label={
+                  layoutPreset === 'transverse'
+                    ? 'Galley Prep Leaf'
+                    : 'Pull-Out Prep Board'
+                }
+                options={
+                  layoutPreset === 'transverse'
+                    ? [
+                        { id: 'folded', label: 'Folded' },
+                        { id: 'open', label: 'Open' },
+                      ]
+                    : [
+                        { id: 'folded', label: 'Stowed' },
+                        { id: 'open', label: 'Slide Out' },
+                      ]
+                }
                 value={galleyExtensionOpen ? 'open' : 'folded'}
                 onChange={(v) => setGalleyExtensionOpen(v === 'open')}
+                accent="amber"
+              />
+              <SegmentedControl
+                label="Sink Cutting Board"
+                options={[
+                  { id: 'off', label: 'Off' },
+                  { id: 'on', label: 'On' },
+                ]}
+                value={sinkCoverOn ? 'on' : 'off'}
+                onChange={(v) => setSinkCoverOn(v === 'on')}
                 accent="amber"
               />
               {layoutPreset !== 'front-lounge' && (

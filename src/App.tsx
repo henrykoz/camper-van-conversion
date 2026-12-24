@@ -53,6 +53,8 @@ export default function App() {
         state.setShowDimensions(!state.showDimensions);
       } else if (lower === 'h') {
         state.setUiHidden(!state.uiHidden);
+      } else if (lower === 'p') {
+        state.requestScreenshot();
       }
     };
 

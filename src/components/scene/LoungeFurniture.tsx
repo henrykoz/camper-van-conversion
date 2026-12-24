@@ -265,7 +265,7 @@ export function FrontLounge({ item, edgeColor, plyMat, ...highlight }: Furniture
   const front = 0.63; // short-arm (front return) thickness along Z
   // Short arm spans the full interior width (was ~1.19 m / two-thirds).
   const span = w - 0.02;
-  const table = { width: 0.45, depth: 0.65, z: front + 0.09 };
+  const table = { width: 0.45, depth: 0.65, z: front + 0.05 };
   // Pedestal sits in the L crook (aisle side of the long arm), not past a truncated return.
   const tableX = seat + 0.08;
   const tableEnd = table.z + table.depth;
@@ -333,21 +333,37 @@ export function FrontLounge({ item, edgeColor, plyMat, ...highlight }: Furniture
         </group>
         {expanded ? (
           <group name="bed-infill">
-            {/* Pull-outs surround the lowered top, leaving its footprint unobstructed. */}
-            {ply(span, 0, w - span, d, 0.025)}
-            {ply(seat, front, span - seat, table.z - front, 0.025)}
-            {ply(seat, table.z, tableX - seat, table.depth, 0.025)}
-            {ply(seat, tableEnd, span - seat, d - tableEnd, 0.025)}
-            {[0.08, d / 2, d - 0.08].map((z) => (
-              <mesh key={z} position={[w - 0.26, (base - 0.025) / 2, z]}>
-                <boxGeometry args={[0.04, base - 0.025, 0.04]} />
-                <meshStandardMaterial color="#475569" metalness={0.6} />
-              </mesh>
-            ))}
-            {cushion(seat, front, span - seat, tableEnd - front)}
-            {cushion(seat, tableEnd, span - seat, d - tableEnd)}
-            {cushion(span, 0, w - span, d / 2)}
-            {cushion(span, d / 2, w - span, d / 2)}
+            {/* Full width up to the sliding side door (z = 1,400 mm / local 1.35 m),
+                then stepped clear of the 500 mm extended kitchen unit (8 mm gap). */}
+            {(() => {
+              const kitchenCutZ = 1.35;
+              const footSpan = w - 0.508;
+              return (
+                <>
+                  {/* Full-width ply & cushion from cab back (z=0) to sliding door edge (z=1.35 / world 1,400 mm) */}
+                  {ply(span, 0, w - span, kitchenCutZ, 0.025)}
+                  {ply(seat, front, span - seat, table.z - front, 0.025)}
+                  {ply(seat, table.z, tableX - seat, table.depth, 0.025)}
+                  {ply(seat, tableEnd, span - seat, kitchenCutZ - tableEnd, 0.025)}
+                  {/* Stepped foot ply & cushion clearing the 500 mm extended kitchen (z=1.35..1.95) */}
+                  {ply(seat, kitchenCutZ, footSpan - seat, d - kitchenCutZ, 0.025)}
+                  {[0.08, kitchenCutZ - 0.08].map((z) => (
+                    <mesh key={`leg-head-${z}`} position={[w - 0.26, (base - 0.025) / 2, z]}>
+                      <boxGeometry args={[0.04, base - 0.025, 0.04]} />
+                      <meshStandardMaterial color="#475569" metalness={0.6} />
+                    </mesh>
+                  ))}
+                  <mesh position={[footSpan - 0.08, (base - 0.025) / 2, d - 0.08]}>
+                    <boxGeometry args={[0.04, base - 0.025, 0.04]} />
+                    <meshStandardMaterial color="#475569" metalness={0.6} />
+                  </mesh>
+                  {cushion(seat, front, span - seat, tableEnd - front)}
+                  {cushion(seat, tableEnd, span - seat, kitchenCutZ - tableEnd)}
+                  {cushion(seat, kitchenCutZ, footSpan - seat, d - kitchenCutZ)}
+                  {cushion(span, 0, w - span, kitchenCutZ)}
+                </>
+              );
+            })()}
           </group>
         ) : (
           <group name="l-backrests">

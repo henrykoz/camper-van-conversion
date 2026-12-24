@@ -1,17 +1,118 @@
+import { useRef } from 'react';
 import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
 import { Edges, RoundedBox } from '@react-three/drei';
 import { ESPRINTER_L2H2_SPECS, mm, wallInwardAt } from '../../data/vanSpecs';
 import { useVanStore } from '../../store/useVanStore';
 import { WORKTOP_FINISH_META } from './PlyLining';
 
 /**
+ * Telescopic under-hob pull-out prep board for Long Twin.
+ * Slides cleanly out of the rear half of kitchen-galley — zero brackets,
+ * completely clear of the LIKEEM 59L fridge door and the recessed sink basin.
+ */
+function SlideOutPrepBoard({
+  gx,
+  gw,
+  gh,
+  hobZ,
+  inwardSign,
+  open,
+  plyTexture,
+  worktopColor,
+  worktopRoughness,
+  worktopTextured,
+}: {
+  gx: number;
+  gw: number;
+  gh: number;
+  hobZ: number;
+  inwardSign: 1 | -1;
+  open: boolean;
+  plyTexture: THREE.CanvasTexture;
+  worktopColor: string;
+  worktopRoughness: number;
+  worktopTextured: boolean;
+}) {
+  const slideRef = useRef<THREE.Group>(null);
+  const boardDepthX = 0.38;
+  const boardLenZ = 0.4;
+  const boardThick = 0.026;
+  const boardY = gh - 0.095; // 785 mm — clears shallow induction hob & sits above lower cabinet doors
+  const slideTravel = 0.34;
+  const flushX = gx + inwardSign * (gw / 2 - boardDepthX / 2 - 0.008);
+  const targetX = open ? flushX + inwardSign * slideTravel : flushX;
+
+  useFrame((_, delta) => {
+    if (!slideRef.current) return;
+    slideRef.current.position.x = THREE.MathUtils.lerp(
+      slideRef.current.position.x,
+      targetX,
+      Math.min(1, delta * 9),
+    );
+  });
+
+  return (
+    <group name="galley-slide-out-prep-board">
+      {/* Fixed side telescopic runner outer channels anchored inside the galley carcass */}
+      {([-1, 1] as const).map((sz) => (
+        <mesh
+          key={`outer-rail-${sz}`}
+          position={[
+            gx + inwardSign * 0.04,
+            boardY,
+            hobZ + sz * (boardLenZ / 2 + 0.008),
+          ]}
+        >
+          <boxGeometry args={[0.38, 0.016, 0.01]} />
+          <meshStandardMaterial color="#475569" metalness={0.78} roughness={0.35} />
+        </mesh>
+      ))}
+
+      {/* Sliding butcher-block prep board + inner drawer runners + pull handle */}
+      <group ref={slideRef} position={[targetX, boardY, hobZ]}>
+        <RoundedBox
+          args={[boardDepthX, boardThick, boardLenZ]}
+          radius={0.005}
+          smoothness={3}
+          castShadow
+          receiveShadow
+        >
+          <meshStandardMaterial
+            map={worktopTextured ? plyTexture : undefined}
+            color={worktopColor}
+            roughness={worktopRoughness}
+          />
+          <Edges color="#475569" threshold={25} />
+        </RoundedBox>
+        {/* Inner stainless telescopic runner rails moving with the board */}
+        {([-1, 1] as const).map((sz) => (
+          <mesh
+            key={`inner-rail-${sz}`}
+            position={[0, 0, sz * (boardLenZ / 2 + 0.004)]}
+          >
+            <boxGeometry args={[boardDepthX - 0.02, 0.012, 0.008]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.25} />
+          </mesh>
+        ))}
+        {/* Slim brushed-steel pull handle on the aisle-facing front edge */}
+        <mesh position={[inwardSign * (boardDepthX / 2 + 0.012), 0, 0]}>
+          <boxGeometry args={[0.012, 0.014, 0.14]} />
+          <meshStandardMaterial color="#e2e8f0" metalness={0.85} roughness={0.25} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+/**
  * Additional 3-adult livability & ergonomic features rendered inside the
  * floorY-shifted interior components group:
- * 1. Flip-up galley worktop prep extension
- * 2. Removable front cab swivel table (Zone 1 coffee/work spot)
- * 3. Rear-door outdoor shower wand, telescopic curtain bar, privacy curtain & duckboard mat
- * 4. Entry wet-gear 3-hook coat rail & slim 3-pocket shoe organizer (clear of sliding door)
- * 5. Lower bedside reading lights, USB-C ports & stash pockets
+ * 1. Under-hob telescopic slide-out prep board (Long Twin) or flip-up galley extension (other layouts)
+ * 2. Flush drop-in sink cover / cutting board
+ * 3. Removable front cab swivel table (Zone 1 coffee/work spot)
+ * 4. Rear-door outdoor shower wand, telescopic curtain bar, privacy curtain & duckboard mat
+ * 5. Lower bedside reading lights, USB-C ports & stash pockets (linked to wall visibility)
  */
 export function ThreeAdultFeatures({
   floorY,
@@ -25,11 +126,12 @@ export function ThreeAdultFeatures({
     driveSide,
     floorVariant,
     showWallLining,
-    cabSeparation,
+    shell,
     components,
     worktopFinish,
     tableFinish,
     galleyExtensionOpen,
+    sinkCoverOn,
     showCabTable,
     rearShowerOpen,
     lightsSofas,
@@ -47,17 +149,14 @@ export function ThreeAdultFeatures({
   const tableMeta = WORKTOP_FINISH_META[tableFinish];
 
   const galley = components.find((c) => c.visible && c.visualType === 'galley');
-  const fridgeUnit = components.find((c) => c.visible && c.visualType === 'fridgeUnit');
 
-  // Door/passenger side in the cab (where the slim coat rail & shoe organizer fit behind the bench)
-  const entrySideSign: 1 | -1 = driveSide === 'RHD' ? -1 : 1;
   const galleySideSign: 1 | -1 = galley
     ? galley.position.x < 0
       ? -1
       : 1
-    : entrySideSign === 1
-      ? -1
-      : 1;
+    : driveSide === 'RHD'
+      ? 1
+      : -1;
 
   // Bedside lamp material
   const lampMat = {
@@ -69,82 +168,42 @@ export function ThreeAdultFeatures({
 
   return (
     <group name="three-adult-features">
-      {/* 1. Flip-up Galley Worktop Extension */}
+      {/* 1. Under-hob Slide-Out Prep Board (Long Twin / Front L-Lounge) or Flip-up Galley End Extension (Transverse) */}
       {(() => {
-        if (layoutPreset === 'lengthwise-twin' && fridgeUnit) {
-          const fw = mm(fridgeUnit.dimensions.width);
-          const fd = mm(fridgeUnit.dimensions.depth);
-          const fh = mm(fridgeUnit.dimensions.height);
-          const fx = mm(fridgeUnit.position.x);
-          const fz = mm(fridgeUnit.position.z) + fd / 2;
-          const inwardSign = fx < 0 ? 1 : -1;
-          const edgeX = fx + inwardSign * (fw / 2);
-          const leafReach = 0.32;
-          const leafLen = Math.min(0.44, fd - 0.04);
-          const leafT = 0.028;
+        if (
+          (layoutPreset === 'lengthwise-twin' || layoutPreset === 'front-lounge') &&
+          galley
+        ) {
+          const gw = mm(galley.dimensions.width);
+          const gd = mm(galley.dimensions.depth);
+          const gh = mm(galley.position.y + galley.dimensions.height);
+          const gx = mm(galley.position.x);
+          const gz = mm(galley.position.z) + gd / 2;
+          const inwardSign: 1 | -1 = gx < 0 ? 1 : -1;
+          const hobZ = gz + gd * 0.22;
 
           return (
-            <group name="galley-flip-extension-twin" position={[edgeX, fh - leafT / 2, fz]}>
-              {/* Stainless piano hinge bar */}
-              <mesh rotation={[Math.PI / 2, 0, 0]}>
-                <cylinderGeometry args={[0.008, 0.008, leafLen, 10]} />
-                <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.25} />
-              </mesh>
-              {galleyExtensionOpen ? (
-                <>
-                  <RoundedBox
-                    position={[inwardSign * (leafReach / 2 + 0.004), 0, 0]}
-                    args={[leafReach, leafT, leafLen]}
-                    radius={0.006}
-                    smoothness={3}
-                    castShadow
-                    receiveShadow
-                  >
-                    <meshStandardMaterial
-                      map={worktopMeta.textured ? plyTexture : undefined}
-                      color={worktopMeta.color}
-                      roughness={worktopMeta.roughness}
-                    />
-                  </RoundedBox>
-                  {/* Two angled stainless folding brackets */}
-                  {[-leafLen * 0.34, leafLen * 0.34].map((dz) => (
-                    <mesh
-                      key={`brkt-${dz}`}
-                      position={[inwardSign * 0.12, -0.09, dz]}
-                      rotation={[0, 0, inwardSign * 0.65]}
-                      castShadow
-                    >
-                      <boxGeometry args={[0.014, 0.22, 0.018]} />
-                      <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.3} />
-                    </mesh>
-                  ))}
-                </>
-              ) : (
-                <RoundedBox
-                  position={[inwardSign * (leafT / 2 + 0.006), -leafReach / 2 - 0.01, 0]}
-                  args={[leafT, leafReach, leafLen]}
-                  radius={0.006}
-                  smoothness={3}
-                  castShadow
-                  receiveShadow
-                >
-                  <meshStandardMaterial
-                    map={worktopMeta.textured ? plyTexture : undefined}
-                    color={worktopMeta.color}
-                    roughness={worktopMeta.roughness}
-                  />
-                </RoundedBox>
-              )}
-            </group>
+            <SlideOutPrepBoard
+              gx={gx}
+              gw={gw}
+              gh={gh}
+              hobZ={hobZ}
+              inwardSign={inwardSign}
+              open={galleyExtensionOpen}
+              plyTexture={plyTexture}
+              worktopColor={worktopMeta.color}
+              worktopRoughness={worktopMeta.roughness}
+              worktopTextured={worktopMeta.textured}
+            />
           );
         }
 
-        if (galley && (layoutPreset === 'transverse' || layoutPreset === 'front-lounge')) {
+        if (galley && layoutPreset === 'transverse') {
           const gw = mm(galley.dimensions.width);
           const gh = mm(galley.dimensions.height);
           const gx = mm(galley.position.x);
           const frontZ = mm(galley.position.z);
-          const leafReach = layoutPreset === 'front-lounge' ? 0.3 : 0.32;
+          const leafReach = 0.32;
           const leafW = Math.max(0.32, gw - 0.04);
           const leafT = 0.028;
 
@@ -203,6 +262,66 @@ export function ThreeAdultFeatures({
         }
 
         return null;
+      })()}
+
+      {/* 1b. Flush Drop-In Sink Cover / Cutting Board */}
+      {sinkCoverOn && galley && (() => {
+        const gd = mm(galley.dimensions.depth);
+        const gh = mm(galley.position.y + galley.dimensions.height);
+        const gx = mm(galley.position.x);
+        const gz = mm(galley.position.z) + gd / 2;
+        const inwardSign: 1 | -1 = gx < 0 ? 1 : -1;
+        const sinkX = gx - inwardSign * 0.02;
+        const sinkZ = gz - gd * 0.24;
+        const boardW = 0.315;
+        const boardD = 0.355;
+
+        return (
+          <group name="galley-sink-cover-board" position={[sinkX, gh, sinkZ]}>
+            {/* Top butcher-block slab resting flush on the stainless sink lip */}
+            <RoundedBox
+              position={[0, 0.009, 0]}
+              args={[boardW, 0.018, boardD]}
+              radius={0.005}
+              smoothness={3}
+              castShadow
+              receiveShadow
+            >
+              <meshStandardMaterial
+                map={worktopMeta.textured ? plyTexture : undefined}
+                color={worktopMeta.color}
+                roughness={worktopMeta.roughness}
+              />
+            </RoundedBox>
+            {/* Lower inner locator step nesting inside the 295 × 335 mm sink cutout */}
+            <mesh position={[0, -0.007, 0]}>
+              <boxGeometry args={[0.289, 0.014, 0.329]} />
+              <meshStandardMaterial
+                map={worktopMeta.textured ? plyTexture : undefined}
+                color={worktopMeta.color}
+                roughness={0.72}
+              />
+            </mesh>
+            {/* Subtle perimeter juice-groove accent */}
+            {([-1, 1] as const).map((s) => (
+              <mesh key={`groove-x-${s}`} position={[s * (boardW / 2 - 0.02), 0.0183, 0]}>
+                <boxGeometry args={[0.004, 0.001, boardD - 0.04]} />
+                <meshStandardMaterial color="#5c3e1f" roughness={0.85} />
+              </mesh>
+            ))}
+            {([-1, 1] as const).map((s) => (
+              <mesh key={`groove-z-${s}`} position={[0, 0.0183, s * (boardD / 2 - 0.02)]}>
+                <boxGeometry args={[boardW - 0.04, 0.001, 0.004]} />
+                <meshStandardMaterial color="#5c3e1f" roughness={0.85} />
+              </mesh>
+            ))}
+            {/* Routed finger-lift slot near the aisle edge */}
+            <mesh position={[inwardSign * 0.115, 0.0185, 0]}>
+              <boxGeometry args={[0.016, 0.002, 0.075]} />
+              <meshStandardMaterial color="#271c12" roughness={0.9} />
+            </mesh>
+          </group>
+        );
       })()}
 
       {/* 2. Removable Front Cab Swivel Table (Zone 1 coffee/work spot) */}
@@ -316,48 +435,20 @@ export function ThreeAdultFeatures({
         </group>
       )}
 
-      {/* 4. Entry Wet-Gear Coat Hooks & Slim 3-Pocket Shoe Organizer */}
-      {cabSeparation !== 'open' && (
-        <group name="entry-wet-gear-zone">
-          {/* 3-hook matte black coat rail (on passenger/entry side of cab partition, clear of sliding door) */}
-          <group position={[entrySideSign * 0.56, 1.38, 0.02]}>
-            <mesh castShadow>
-              <boxGeometry args={[0.34, 0.045, 0.018]} />
-              <meshStandardMaterial color="#181c22" roughness={0.5} metalness={0.6} />
-            </mesh>
-            {[-0.12, 0, 0.12].map((hx) => (
-              <group key={`hook-${hx}`} position={[hx, -0.008, 0.022]}>
-                <mesh rotation={[Math.PI / 2, 0, 0]}>
-                  <cylinderGeometry args={[0.005, 0.005, 0.036, 8]} />
-                  <meshStandardMaterial color="#94a3b8" metalness={0.85} roughness={0.25} />
-                </mesh>
-                <mesh position={[0, -0.018, 0.014]}>
-                  <boxGeometry args={[0.01, 0.032, 0.008]} />
-                  <meshStandardMaterial color="#94a3b8" metalness={0.85} roughness={0.25} />
-                </mesh>
-              </group>
-            ))}
-          </group>
-
-          {/* Slim wall-mounted 3-pocket shoe cubby strictly forward of sliding door (z = 0..0.11 m) */}
-          <group position={[entrySideSign * 0.58, 0.25, 0.055]}>
-            <RoundedBox args={[0.42, 0.46, 0.11]} radius={0.01} smoothness={2} castShadow receiveShadow>
-              <meshStandardMaterial color="#1e293b" roughness={0.72} metalness={0.15} />
-              <Edges color="#475569" threshold={20} />
-            </RoundedBox>
-            {[-0.13, 0.01, 0.15].map((py) => (
-              <mesh key={`shoe-pocket-${py}`} position={[0, py, 0.056]}>
-                <boxGeometry args={[0.36, 0.1, 0.008]} />
-                <meshStandardMaterial color="#334155" roughness={0.82} />
-              </mesh>
-            ))}
-          </group>
-        </group>
-      )}
-
-      {/* 5. Personal Lower Bedside Reading Lights, USB-C Ports & Stash Pockets */}
+      {/* 4. Personal Lower Bedside Reading Lights, USB-C Ports & Stash Pockets (tied to wall visibility) */}
       {(layoutPreset === 'lengthwise-twin' || layoutPreset === 'front-lounge') &&
         ([-1, 1] as const).map((side) => {
+          // Skip the sliding-door wall in Front L-Lounge so no pocket floats in the door opening
+          if (layoutPreset === 'front-lounge' && side !== (driveSide === 'RHD' ? 1 : -1)) {
+            return null;
+          }
+          const wallMode = side < 0 ? shell.leftWall : shell.rightWall;
+          if (wallMode === 'hidden') return null;
+          const xray = wallMode === 'xray';
+          const xrayMat = xray
+            ? { transparent: true, opacity: 0.22, depthWrite: false }
+            : {};
+
           const nookY = 0.78;
           const nookZ = layoutPreset === 'lengthwise-twin' ? 3.12 : 0.26;
           const wallX = side * (halfW - wallInwardAt(nookY + floorY, H, taper) - wallInset - 0.012);
@@ -367,13 +458,13 @@ export function ThreeAdultFeatures({
               name={`lower-bedside-nook-${side}`}
               position={[wallX, nookY, nookZ]}
             >
-              <mesh castShadow>
+              <mesh castShadow={!xray}>
                 <boxGeometry args={[0.022, 0.11, 0.2]} />
-                <meshStandardMaterial color="#1e293b" roughness={0.68} metalness={0.18} />
+                <meshStandardMaterial color="#1e293b" roughness={0.68} metalness={0.18} {...xrayMat} />
               </mesh>
               <mesh position={[-side * 0.016, -0.024, 0]}>
                 <boxGeometry args={[0.008, 0.058, 0.18]} />
-                <meshStandardMaterial color="#334155" roughness={0.75} />
+                <meshStandardMaterial color="#334155" roughness={0.75} {...xrayMat} />
               </mesh>
               {/* USB-C port indicator */}
               <mesh position={[-side * 0.013, 0.028, -0.05]}>
@@ -382,12 +473,13 @@ export function ThreeAdultFeatures({
                   color="#38bdf8"
                   emissive="#0ea5e9"
                   emissiveIntensity={lightsSofas ? 0.9 : 0.15}
+                  {...xrayMat}
                 />
               </mesh>
               {/* Warm reading light */}
               <mesh position={[-side * 0.028, 0.036, 0.045]}>
                 <sphereGeometry args={[0.016, 12, 10]} />
-                <meshStandardMaterial {...lampMat} />
+                <meshStandardMaterial {...lampMat} {...xrayMat} />
               </mesh>
             </group>
           );

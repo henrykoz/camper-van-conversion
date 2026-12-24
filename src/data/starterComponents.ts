@@ -31,6 +31,7 @@ export type ComponentVisualType =
   | 'infill'
   | 'table'
   | 'wetRoom'
+  | 'wardrobe'
   | 'boxioToilet'
   | 'greyWaterTank'
   | 'auxHeater'
@@ -506,7 +507,21 @@ export const FRONT_LOUNGE_COMPONENTS: CamperComponent[] = [
     color: '#64748b',
     visible: true,
     notes:
-      'Dimensions show the expanded bed (1,686 mm flush between lined ply walls).',
+      'Dimensions show the expanded bed (1,686 mm flush between lined ply walls, stepping clear of the extended kitchen from z = 1,400 mm).',
+  },
+  {
+    id: 'wardrobe-cabinet',
+    name: 'Full-Height Wardrobe & Utility Closet',
+    category: 'storage',
+    visualType: 'wardrobe',
+    dimensions: { width: 660, depth: 435, height: 1950 },
+    position: { x: -513, y: 0, z: 2000 },
+    color: '#c8a878',
+    visible: true,
+    notes:
+      'Contoured floor-to-ceiling marine-ply wardrobe filling the 435 mm gap between the L-sofa (z = 2,000 mm) and the corner wet room (z = 2,435 mm). Upper hanging clothes locker + ventilated lower utility bay housing the water heater.',
+    priceGbp: 210,
+    priceEstimate: true,
   },
   {
     id: 'wet-room',
@@ -518,7 +533,7 @@ export const FRONT_LOUNGE_COMPONENTS: CamperComponent[] = [
     color: '#e2e8f0',
     visible: true,
     notes:
-      'Wet room in the left-rear corner (740 × 840 × 1,850 mm) around an 800 × 700 × 80 mm tray, flush to the lined wall and 100 mm forward of the rear doors, housing the shower and portable BOXIO separating toilet.',
+      'Wet room in the rear corner behind the wardrobe (740 × 840 × 1,850 mm) around an 800 × 700 × 80 mm tray, flush to the lined wall and 100 mm forward of the rear doors, housing the shower and portable BOXIO separating toilet.',
   },
   {
     id: 'boxio-toilet',
@@ -535,8 +550,20 @@ export const FRONT_LOUNGE_COMPONENTS: CamperComponent[] = [
     productUrl: 'https://boxio.uk/products/urine-diverting-toilet-starter-set',
   },
   {
+    id: 'kitchen-drawer-pod',
+    name: 'Front Kitchen Drawer Unit',
+    category: 'kitchen',
+    visualType: 'storagePod',
+    dimensions: { width: 500, depth: 610, height: 880 },
+    position: { x: 593, y: 0, z: 1400 },
+    color: '#d6b98c',
+    visible: true,
+    notes:
+      '610 mm 3-drawer kitchen extension meeting the rear edge of the sliding side door opening (z = 1,400 mm) under one continuous 1,950 mm worktop.',
+  },
+  {
     id: 'kitchen-galley',
-    name: 'Rear Right Kitchen',
+    name: 'Kitchen Galley Unit',
     category: 'kitchen',
     visualType: 'galley',
     dimensions: { width: 500, depth: 820, height: 880 },
@@ -544,11 +571,11 @@ export const FRONT_LOUNGE_COMPONENTS: CamperComponent[] = [
     color: '#d6b98c',
     visible: true,
     notes:
-      'Oak worktop with sink, tap and single induction hob on the right (offside) lined wall.',
+      'Continuous oak worktop with recessed sink, tap, single induction hob, and under-hob telescopic pull-out prep board.',
   },
   {
     id: 'compressor-fridge',
-    name: 'Rear Right Fridge (LIKEEM 59L)',
+    name: 'Built-In Fridge Unit (LIKEEM 59L)',
     category: 'cooling',
     visualType: 'fridgeUnit',
     dimensions: { width: 500, depth: 520, height: 880 },
@@ -561,16 +588,28 @@ export const FRONT_LOUNGE_COMPONENTS: CamperComponent[] = [
     productUrl: 'https://www.amazon.co.uk/dp/B0HF7WSLRW',
   },
   {
+    id: 'overhead-cabinet',
+    name: 'Extended Kitchen Overhead Cabinets',
+    category: 'storage',
+    visualType: 'overheadCabinet',
+    dimensions: { width: 280, depth: 1925, height: 340 },
+    position: { x: 589, y: 1540, z: 1400 },
+    color: '#c8a878',
+    visible: true,
+    notes:
+      'Full-length 1,925 mm 4-door marine-ply upper locker spanning from the sliding side door (z = 1,400 mm) to 50 mm clear of the rear doors (z = 3,325 mm), cleared for the tapered upper wall and 6 mm ply lining.',
+  },
+  {
     id: 'water-heater',
     name: 'FVSTR 10L Water Heater (12V/230V)',
     category: 'utilities',
     visualType: 'waterHeater',
-    dimensions: { width: 400, depth: 366, height: 300 },
-    position: { x: -640, y: 0, z: 2005 },
+    dimensions: { width: 366, depth: 400, height: 300 },
+    position: { x: -400, y: 0, z: 2018 },
     color: '#ef4444',
     visible: true,
     notes:
-      'FVSTR 10L Dual Power (12V DC / 230V AC) RV water heater (Amazon B0FFXW63MQ, ~400 × 366 × 300 mm). Tucked cleanly in the utility bay between the L-sofa and the shower wall.',
+      'FVSTR 10L Dual Power (12V DC / 230V AC) RV water heater (Amazon B0FFXW63MQ, ~366 × 400 × 300 mm). Enclosed cleanly inside the lower utility bay of the wardrobe, right next to the wet room.',
     priceGbp: 249,
     priceEstimate: true,
     productUrl: 'https://www.amazon.co.uk/dp/B0FFXW63MQ',
@@ -615,7 +654,7 @@ export const FRONT_LOUNGE_COMPONENTS: CamperComponent[] = [
     color: '#475569',
     visible: true,
     notes:
-      'Insulated 60 L under-chassis Sprinter grey waste tank slung beneath the rear-right kitchen galley and wet room.',
+      'Insulated 60 L under-chassis Sprinter grey waste tank slung beneath the kitchen galley.',
     priceGbp: 145,
     priceEstimate: true,
   },
@@ -625,11 +664,11 @@ export const FRONT_LOUNGE_COMPONENTS: CamperComponent[] = [
     category: 'utilities',
     visualType: 'auxHeater',
     dimensions: { width: 120, depth: 310, height: 145 },
-    position: { x: -560, y: 0, z: 2150 },
+    position: { x: -430, y: 0, z: 1675 },
     color: '#b45309',
     visible: true,
     notes:
-      'Dedicated compact 2 kW auxiliary air heater preserving eSprinter HV driving range during cold nights, mounted beside the utility bay.',
+      'Dedicated compact 2 kW auxiliary air heater preserving eSprinter HV driving range during cold nights, tucked inside the rear L-sofa storage bay.',
     priceGbp: 485,
     priceEstimate: true,
   },
@@ -776,8 +815,30 @@ export const LAYOUT_PRESETS: Record<LayoutPresetId, LayoutPreset> = {
     label: 'Front L-Lounge',
     shortLabel: 'Front L-Lounge',
     description:
-      'Convertible front L-sofa; left-rear wet room with 800 × 700 mm tray (shower + toilet); right-rear kitchen and fridge.',
-    components: [...FRONT_LOUNGE_COMPONENTS, ...ROOF_SOLAR_AND_POWER_COMPONENTS],
+      'Convertible front L-sofa; full-height wardrobe between sofa and corner wet room; extended kitchen run to the sliding side door with full-length overhead cabinets.',
+    components: [
+      ...FRONT_LOUNGE_COMPONENTS,
+      ...ROOF_SOLAR_AND_POWER_COMPONENTS.map((c) => {
+        if (c.id === 'victron-inverter') {
+          return {
+            ...c,
+            dimensions: { width: 236, depth: 506, height: 147 },
+            position: { x: -430, y: 40, z: 760 },
+            notes:
+              'Victron MultiPlus 12/2000/80-32 pure-sine inverter/charger tucked dry inside the L-sofa under-seat storage bay.',
+          };
+        }
+        if (c.id === 'fogstar-battery') {
+          return {
+            ...c,
+            position: { x: -430, y: 40, z: 1280 },
+            notes:
+              'Fogstar Drift Gen2 12V 300Ah LiFePO4 house bank tucked dry inside the L-sofa under-seat storage bay.',
+          };
+        }
+        return c;
+      }),
+    ],
   },
 };
 
