@@ -30,8 +30,16 @@ import { LTrackSystem } from './LTrackSystem';
 // Factory stamped cargo opening (front) + VanPimps 800×270 universal opening window (rear behind sofa).
 // VanPimps URL: https://www.vanpimps.co.uk/product/universal-conversion-window-opening/
 // Overall glass: 800 × 270 mm, sliding opening cutout: 355 × 151 mm, 82–86% privacy tint.
-const LARGE_STAMP = { z: 0.78, y: 1.32, length: 1.05, height: 0.52 };
-const SMALL_STAMP = {
+type WindowStamp = {
+  z: number;
+  y: number;
+  length: number;
+  height: number;
+  slider?: { length: number; height: number };
+};
+
+const LARGE_STAMP: WindowStamp = { z: 0.78, y: 1.32, length: 1.05, height: 0.52 };
+const SMALL_STAMP: WindowStamp = {
   z: 2.75,
   y: 1.36,
   length: 0.8,
@@ -1743,7 +1751,7 @@ function SideWall({
               sideSign={sideSign}
               color={BODY_PAINT}
               mode={mode}
-              slider={'slider' in stamp ? stamp.slider : undefined}
+              slider={stamp.slider}
             />
           ))}
 

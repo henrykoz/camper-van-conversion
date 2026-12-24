@@ -32,6 +32,8 @@ export type ComponentVisualType =
   | 'table'
   | 'wetRoom'
   | 'boxioToilet'
+  | 'greyWaterTank'
+  | 'auxHeater'
   | 'box';
 
 export type LayoutPresetId =
@@ -240,6 +242,34 @@ export const TRANSVERSE_COMPONENTS: CamperComponent[] = [
     priceGbp: 189.99,
     productUrl: 'https://boxio.uk/products/urine-diverting-toilet-starter-set',
   },
+  {
+    id: 'grey-water-tank',
+    name: 'Under-Slung Grey Water Tank (60L)',
+    category: 'utilities',
+    visualType: 'greyWaterTank',
+    dimensions: { width: 420, depth: 780, height: 170 },
+    position: { x: -520, y: -210, z: 620 },
+    color: '#475569',
+    visible: true,
+    notes:
+      'Insulated 60 L under-chassis Sprinter grey waste tank slung directly below the kitchen galley sink for short vertical drain runs and frost protection.',
+    priceGbp: 145,
+    priceEstimate: true,
+  },
+  {
+    id: 'aux-heater',
+    name: 'Autoterm Air 2D 2kW Space Heater',
+    category: 'utilities',
+    visualType: 'auxHeater',
+    dimensions: { width: 120, depth: 310, height: 145 },
+    position: { x: -580, y: 0, z: 130 },
+    color: '#b45309',
+    visible: true,
+    notes:
+      'Dedicated compact 2 kW auxiliary air heater preserving eSprinter HV driving range during cold nights, ducted toward both living and sleeping zones.',
+    priceGbp: 485,
+    priceEstimate: true,
+  },
 ];
 
 export const LENGTHWISE_TWIN_COMPONENTS: CamperComponent[] = [
@@ -248,32 +278,32 @@ export const LENGTHWISE_TWIN_COMPONENTS: CamperComponent[] = [
     name: 'Lounge Bench / Single Bed (A)',
     category: 'seating',
     visualType: 'bench',
-    dimensions: { width: 620, depth: 1915, height: 540 },
+    dimensions: { width: 620, depth: 1915, height: 500 },
     position: { x: -533, y: 0, z: 1410 },
     color: '#64748b',
     visible: true,
     notes:
-      '1,915 × 620 mm lengthwise bench flush against the lined wall with 50 mm clearance to the rear doors. 410 mm storage base + 130 mm cushion = 540 mm seat height.',
+      '1,915 × 620 mm lengthwise bench flush against the lined wall with 50 mm clearance to the rear doors. 380 mm storage base + 120 mm cushion = 500 mm ergonomic seat height.',
   },
   {
     id: 'bed-twin-nearside',
     name: 'Lounge Bench / Single Bed (B)',
     category: 'seating',
     visualType: 'bench',
-    dimensions: { width: 620, depth: 1915, height: 540 },
+    dimensions: { width: 620, depth: 1915, height: 500 },
     position: { x: 533, y: 0, z: 1410 },
     color: '#64748b',
     visible: true,
     notes:
-      'Opposite 1,915 × 620 mm lengthwise bench next to the sliding door, housing the front slide-out BOXIO toilet drawer and rear electrical bay.',
+      'Opposite 1,915 × 620 mm lengthwise bench next to the sliding door (380 mm base + 120 mm cushion = 500 mm), housing the front slide-out BOXIO toilet drawer and rear electrical bay.',
   },
   {
     id: 'middle-infill',
     name: 'Middle Infill (Sofa ↔ Double Bed)',
     category: 'sleeping',
     visualType: 'infill',
-    dimensions: { width: 446, depth: 1915, height: 130 },
-    position: { x: 0, y: 410, z: 1410 },
+    dimensions: { width: 446, depth: 1915, height: 120 },
+    position: { x: 0, y: 380, z: 1410 },
     color: '#64748b',
     visible: true,
     notes:
@@ -281,15 +311,15 @@ export const LENGTHWISE_TWIN_COMPONENTS: CamperComponent[] = [
   },
   {
     id: 'lounge-table',
-    name: 'Lagun Swivel Lounge Table',
+    name: 'Lagun Swivel Lounge Table (Bi-Fold)',
     category: 'seating',
     visualType: 'table',
-    dimensions: { width: 450, depth: 750, height: 720 },
+    dimensions: { width: 450, depth: 750, height: 730 },
     position: { x: 0, y: 0, z: 1992 },
     color: '#d6b98c',
     visible: true,
     notes:
-      '750 × 450 mm oak tabletop on a Lagun swivel arm mounted to the aisle face of bench A (top 720 mm high, 180 mm above the seat cushions) with no floor socket in the walkway. Lifts out in bed mode leaving only the slim wall bracket.',
+      'Bi-fold oak tabletop on a Lagun swivel arm mounted to the aisle face of bench A (top 730 mm high, 230 mm knee clearance above 500 mm seats). Compact 450 × 750 mm folded; opens to 680 × 750 mm for 3-adult dining. Lifts out in bed mode.',
   },
   {
     id: 'kitchen-galley',
@@ -359,12 +389,12 @@ export const LENGTHWISE_TWIN_COMPONENTS: CamperComponent[] = [
     name: 'Electrical & Battery Box',
     category: 'utilities',
     visualType: 'electrical',
-    dimensions: { width: 300, depth: 900, height: 380 },
+    dimensions: { width: 300, depth: 900, height: 365 },
     position: { x: 480, y: 0, z: 1880 },
     color: '#475569',
     visible: true,
     notes:
-      'Hidden inside bench B behind the front BOXIO slide-out bay (opposite the kitchen & water system): LiFePO4 battery bank, MPPT and inverter.',
+      'Hidden inside bench B behind the front BOXIO slide-out bay (opposite the kitchen & water system): LiFePO4 battery bank, MPPT and inverter (sized to clear the 380 mm bench base).',
   },
   {
     id: 'water-tank',
@@ -434,6 +464,34 @@ export const LENGTHWISE_TWIN_COMPONENTS: CamperComponent[] = [
     priceGbp: 129.99,
     productUrl:
       'https://www.vanventilation.co.uk/products/low-profile-motorised-roof-ventilator-for-vans-black-with-grey-inner-valve',
+  },
+  {
+    id: 'grey-water-tank',
+    name: 'Under-Slung Grey Water Tank (60L)',
+    category: 'utilities',
+    visualType: 'greyWaterTank',
+    dimensions: { width: 420, depth: 780, height: 170 },
+    position: { x: -520, y: -210, z: 620 },
+    color: '#475569',
+    visible: true,
+    notes:
+      'Insulated 60 L under-chassis Sprinter grey waste tank slung directly below the galley sink for short vertical drain runs and frost protection.',
+    priceGbp: 145,
+    priceEstimate: true,
+  },
+  {
+    id: 'aux-heater',
+    name: 'Autoterm Air 2D 2kW Space Heater',
+    category: 'utilities',
+    visualType: 'auxHeater',
+    dimensions: { width: 120, depth: 310, height: 145 },
+    position: { x: -580, y: 0, z: 130 },
+    color: '#b45309',
+    visible: true,
+    notes:
+      'Dedicated compact 2 kW auxiliary air heater preserving eSprinter HV driving range during cold nights, ducted toward both living and sleeping zones.',
+    priceGbp: 485,
+    priceEstimate: true,
   },
 ];
 
@@ -546,6 +604,34 @@ export const FRONT_LOUNGE_COMPONENTS: CamperComponent[] = [
     priceGbp: 129.99,
     productUrl:
       'https://www.vanventilation.co.uk/products/low-profile-motorised-roof-ventilator-for-vans-black-with-grey-inner-valve',
+  },
+  {
+    id: 'grey-water-tank',
+    name: 'Under-Slung Grey Water Tank (60L)',
+    category: 'utilities',
+    visualType: 'greyWaterTank',
+    dimensions: { width: 420, depth: 780, height: 170 },
+    position: { x: 520, y: -210, z: 2050 },
+    color: '#475569',
+    visible: true,
+    notes:
+      'Insulated 60 L under-chassis Sprinter grey waste tank slung beneath the rear-right kitchen galley and wet room.',
+    priceGbp: 145,
+    priceEstimate: true,
+  },
+  {
+    id: 'aux-heater',
+    name: 'Autoterm Air 2D 2kW Space Heater',
+    category: 'utilities',
+    visualType: 'auxHeater',
+    dimensions: { width: 120, depth: 310, height: 145 },
+    position: { x: -560, y: 0, z: 2150 },
+    color: '#b45309',
+    visible: true,
+    notes:
+      'Dedicated compact 2 kW auxiliary air heater preserving eSprinter HV driving range during cold nights, mounted beside the utility bay.',
+    priceGbp: 485,
+    priceEstimate: true,
   },
 ];
 

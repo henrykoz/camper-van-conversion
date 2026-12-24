@@ -107,6 +107,7 @@ export function HangingBunk({ floorY }: { floorY: number }) {
     cushionMaterial,
     showCeilingLining,
     showWallLining,
+    lightsSofas,
   } = useVanStore();
   const carpetTex = useUpholsteryTexture();
   const pivotRef = useRef<THREE.Group>(null);
@@ -122,17 +123,24 @@ export function HangingBunk({ floorY }: { floorY: number }) {
   // Layout placement:
   // - transverse: hidden completely
   // - front-lounge: above the main L-sofa side wall (opposite the sliding door), z = 80..1,930 mm
-  // - lengthwise-twin: left rear wall (side without rear cargo window), z = 1,475..3,325 mm
+  // - lengthwise-twin: opposite sofa-rack-a so it mirrors cleanly for both RHD & LHD
   const isFrontLounge = layoutPreset === 'front-lounge';
-  const sideSign: 1 | -1 = isFrontLounge ? (driveSide === 'RHD' ? 1 : -1) : -1;
+  const sideSign: 1 | -1 = isFrontLounge
+    ? driveSide === 'RHD'
+      ? 1
+      : -1
+    : driveSide === 'RHD'
+      ? -1
+      : 1;
   const wallInwardOffset = showWallLining ? 0.056 : 0.044;
 
-  // Bunk dimensions: 1,850 mm long × 660 mm wide, slim 46 mm frame + 90 mm mattress
+  // Bunk dimensions: 1,850 mm long × 700 mm wide, slim 46 mm frame + 90 mm mattress
+  // Raised to 1,160 mm above finished floor for ~660 mm lower / ~657 mm upper clearance
   const bunkLen = 1.85;
-  const bunkW = 0.66;
+  const bunkW = 0.7;
   const frameH = 0.046;
   const mattressH = 0.09;
-  const bunkY = 1.0; // bottom of bunk frame above finished floor
+  const bunkY = 1.16; // bottom of bunk frame above finished floor
   const bunkCenterZ = isFrontLounge ? 1.005 : 2.4;
 
   // Slight inward angle so folded bunk hugs the upper Sprinter wall tumblehome cleanly
@@ -145,8 +153,8 @@ export function HangingBunk({ floorY }: { floorY: number }) {
 
   // On left wall (sideSign = -1), hinge sits just inside the wall face; bunk extends +X into aisle
   const wallFaceX = sideSign * (halfW - wallInAtHinge - wallInwardOffset);
-  // Shift the pivot inward when folded so the 90 mm mattress stays strictly inside the van wall
-  const foldedPivotX = wallFaceX - sideSign * (mattressH + frameH / 2 + 0.016);
+  // Extra 25 mm folded recess clearance so duvet/pillow can stay strapped inside when folded up
+  const foldedPivotX = wallFaceX - sideSign * (mattressH + frameH / 2 + 0.041);
   const targetPivotX = hangingBunkFolded ? foldedPivotX : wallFaceX;
 
   useFrame((_, delta) => {
@@ -244,6 +252,86 @@ export function HangingBunk({ floorY }: { floorY: number }) {
             to={[ceilTrackX, ceilingAnchorY, sz]}
           />
         ))}
+
+      {/* Clip-on safety webbing guard along the aisle edge (prevents roll-outs) */}
+      {!hangingBunkFolded && (
+        <group name="bunk-safety-guard">
+          {[-0.55, 0.55].map((dz) => (
+            <mesh
+              key={`guard-post-${dz}`}
+              position={[aisleEdgeX, bunkY + frameH + 0.095, bunkCenterZ + dz]}
+              castShadow
+            >
+              <cylinderGeometry args={[0.008, 0.008, 0.17, 10]} />
+              <meshStandardMaterial color="#cbd5e1" metalness={0.82} roughness={0.28} />
+            </mesh>
+          ))}
+          <mesh position={[aisleEdgeX, bunkY + frameH + 0.145, bunkCenterZ]} castShadow>
+            <boxGeometry args={[0.006, 0.042, 1.1]} />
+            <meshStandardMaterial color="#14181e" roughness={0.88} />
+          </mesh>
+        </group>
+      )}
+
+      {/* Upper bunk bedside reading light + USB-C port + stash pocket */}
+      {!hangingBunkFolded && (() => {
+        const nookY = bunkY + frameH + mattressH + 0.18;
+        const nookZ = bunkCenterZ + bunkLen * 0.34;
+        const nookWallX =
+          sideSign * (halfW - wallInwardAt(nookY + floorY, H, taper) - wallInwardOffset - 0.012);
+        return (
+          <group name="bunk-bedside-nook" position={[nookWallX, nookY, nookZ]}>
+            {/* Slim stash pocket housing */}
+            <mesh castShadow>
+              <boxGeometry args={[0.024, 0.12, 0.22]} />
+              <meshStandardMaterial color="#1e293b" roughness={0.65} metalness={0.2} />
+            </mesh>
+            {/* Pocket front lip */}
+            <mesh position={[-sideSign * 0.018, -0.025, 0]}>
+              <boxGeometry args={[0.008, 0.065, 0.2]} />
+              <meshStandardMaterial color="#334155" roughness={0.75} />
+            </mesh>
+            {/* USB-C charging port indicator */}
+            <mesh position={[-sideSign * 0.014, 0.032, -0.06]}>
+              <boxGeometry args={[0.004, 0.014, 0.022]} />
+              <meshStandardMaterial
+                color="#38bdf8"
+                emissive="#0ea5e9"
+                emissiveIntensity={lightsSofas ? 0.9 : 0.15}
+              />
+            </mesh>
+            {/* Warm reading lamp head */}
+            <mesh position={[-sideSign * 0.03, 0.04, 0.05]}>
+              <sphereGeometry args={[0.018, 12, 10]} />
+              <meshStandardMaterial
+                color={lightsSofas ? '#ffe0a3' : '#475569'}
+                emissive={lightsSofas ? '#ffb84d' : '#000000'}
+                emissiveIntensity={lightsSofas ? 1.5 : 0}
+                roughness={0.25}
+              />
+            </mesh>
+          </group>
+        );
+      })()}
+
+      {/* Compact folding bunk climb step on front face of the bunk-side bench (Long Twin) */}
+      {!isFrontLounge && (
+        <group
+          name="bunk-access-step"
+          position={[sideSign * 0.34, 0.32, 1.395]}
+        >
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[0.22, 0.024, 0.1]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.45} metalness={0.6} />
+            <Edges color="#64748b" threshold={20} />
+          </mesh>
+          {/* Grip tread strip */}
+          <mesh position={[0, 0.013, 0]}>
+            <boxGeometry args={[0.19, 0.003, 0.075]} />
+            <meshStandardMaterial color="#94a3b8" roughness={0.35} metalness={0.75} />
+          </mesh>
+        </group>
+      )}
     </group>
   );
 }

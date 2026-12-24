@@ -1,42 +1,62 @@
 import {
   Box,
   Camera,
-  DoorClosed,
-  DoorOpen,
+  Eye,
+  EyeOff,
   Grid3X3,
   Ruler,
 } from 'lucide-react';
 import { ESPRINTER_L2H2_SPECS } from '../../data/vanSpecs';
 import { CameraPreset, useVanStore } from '../../store/useVanStore';
+import { getFloorHeightMm } from '../scene/CargoFloor';
 
-const PRESET_BUTTONS: { id: CameraPreset; label: string }[] = [
-  { id: 'perspective', label: '3/4 View' },
-  { id: 'top', label: 'Top' },
-  { id: 'left', label: 'Left' },
-  { id: 'right', label: 'Right' },
-  { id: 'rear', label: 'Rear' },
-  { id: 'interior', label: 'Interior' },
+const PRESET_BUTTONS: { id: CameraPreset; label: string; key: string }[] = [
+  { id: 'perspective', label: '3/4 View', key: '1' },
+  { id: 'top', label: 'Top', key: '2' },
+  { id: 'left', label: 'Left', key: '3' },
+  { id: 'right', label: 'Right', key: '4' },
+  { id: 'rear', label: 'Rear', key: '5' },
+  { id: 'interior', label: 'Interior', key: '6' },
 ];
 
 export function CameraToolbar() {
   const {
     floorVariant,
+    showFloor,
+    subfloorThickness,
+    floorMaterial,
     cameraPreset,
     setCameraPreset,
     showGrid,
     setShowGrid,
     showDimensions,
     setShowDimensions,
-    slidingDoorOpen,
-    setSlidingDoorOpen,
+    uiHidden,
+    setUiHidden,
   } = useVanStore();
 
+  if (uiHidden) {
+    return (
+      <button
+        type="button"
+        onClick={() => setUiHidden(false)}
+        className="fixed right-3 top-3 z-30 flex items-center gap-1.5 rounded-xl border border-slate-700/90 bg-slate-900/85 px-3 py-1.5 text-xs font-medium text-slate-200 shadow-lg backdrop-blur-md transition-colors hover:border-sky-500/50 hover:text-sky-300"
+        title="Show UI (H or Esc)"
+      >
+        <Eye className="h-3.5 w-3.5 text-sky-400" />
+        <span>Show UI (H)</span>
+      </button>
+    );
+  }
+
   const specs = ESPRINTER_L2H2_SPECS[floorVariant];
+  const floorMm = getFloorHeightMm(showFloor, subfloorThickness, floorMaterial);
+  const clearHeadroomMm = specs.interiorHeight - floorMm;
 
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between gap-3 p-3">
       {/* Vehicle Identity Badge */}
-      <div className="pointer-events-auto flex items-center gap-2.5 rounded-xl border border-slate-800/90 bg-slate-900/85 px-3.5 py-2 shadow-lg backdrop-blur-md">
+      <div className="pointer-events-auto flex items-center gap-2.5 rounded-xl border border-slate-800/90 bg-slate-900/85 px-3 py-1.5 shadow-lg backdrop-blur-md">
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400 ring-1 ring-sky-500/30">
           <Box className="h-4 w-4" />
         </div>
@@ -49,8 +69,13 @@ export function CameraToolbar() {
               1:1 mm
             </span>
           </div>
-          <p className="font-mono text-[11px] text-slate-400">
+          <p className="font-mono text-[10px] text-slate-400">
             {specs.cargoLength} × {specs.maxWidth} × {specs.interiorHeight} mm
+            {showFloor && (
+              <span className="ml-1.5 text-sky-300/90">
+                ({clearHeadroomMm.toLocaleString()} clear)
+              </span>
+            )}
           </p>
         </div>
       </div>
@@ -69,6 +94,7 @@ export function CameraToolbar() {
             <button
               key={btn.id}
               type="button"
+              title={`${btn.label} (${btn.key})`}
               onClick={() => setCameraPreset(btn.id)}
               className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
                 active
@@ -83,7 +109,7 @@ export function CameraToolbar() {
       </nav>
 
       {/* Visual Aid Toggles */}
-      <div className="pointer-events-auto flex items-center gap-1.5 rounded-xl border border-slate-800/90 bg-slate-900/85 p-1 shadow-lg backdrop-blur-md">
+      <div className="pointer-events-auto flex items-center gap-1 rounded-xl border border-slate-800/90 bg-slate-900/85 p-1 shadow-lg backdrop-blur-md">
         <button
           type="button"
           onClick={() => setShowGrid(!showGrid)}
@@ -92,7 +118,7 @@ export function CameraToolbar() {
               ? 'bg-slate-800 text-sky-300 ring-1 ring-sky-500/30'
               : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-200'
           }`}
-          title="Toggle 100mm / 500mm floor grid"
+          title="Toggle floor grid (G)"
         >
           <Grid3X3 className="h-3.5 w-3.5" />
           <span className="hidden md:inline">Grid</span>
@@ -105,29 +131,19 @@ export function CameraToolbar() {
               ? 'bg-slate-800 text-sky-300 ring-1 ring-sky-500/30'
               : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-200'
           }`}
-          title="Toggle cargo dimension callouts"
+          title="Toggle cargo dimension callouts (D)"
         >
           <Ruler className="h-3.5 w-3.5" />
           <span className="hidden md:inline">Dims</span>
         </button>
+        <div className="mx-0.5 h-5 w-px bg-slate-800" />
         <button
           type="button"
-          onClick={() => setSlidingDoorOpen(!slidingDoorOpen)}
-          className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
-            slidingDoorOpen
-              ? 'bg-slate-800 text-amber-300 ring-1 ring-amber-500/30'
-              : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-200'
-          }`}
-          title="Slide side door open or closed (or click the door in 3D)"
+          onClick={() => setUiHidden(true)}
+          className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-400 transition-colors hover:bg-slate-800/70 hover:text-slate-200"
+          title="Hide UI (H)"
         >
-          {slidingDoorOpen ? (
-            <DoorOpen className="h-3.5 w-3.5" />
-          ) : (
-            <DoorClosed className="h-3.5 w-3.5" />
-          )}
-          <span className="hidden md:inline">
-            {slidingDoorOpen ? 'Door Open' : 'Door Closed'}
-          </span>
+          <EyeOff className="h-3.5 w-3.5" />
         </button>
       </div>
     </header>

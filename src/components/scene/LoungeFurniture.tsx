@@ -91,6 +91,7 @@ export function LagunTable({
   tableTex,
   tableRoughness = 0.55,
   xray = false,
+  expanded = false,
   mountX,
   edgeColor,
   ...highlight
@@ -102,6 +103,8 @@ export function LagunTable({
   tableTex?: THREE.CanvasTexture;
   tableRoughness?: number;
   xray?: boolean;
+  /** Bi-fold leaf open: expands width from 450 mm to 680 mm for 3-adult dining */
+  expanded?: boolean;
   /** Signed X offset from aisle centre to the bench face carrying the Lagun bracket (m) */
   mountX: number;
 }) {
@@ -157,26 +160,81 @@ export function LagunTable({
             <cylinderGeometry args={[0.011, 0.011, 0.045, 12]} />
             <meshStandardMaterial {...knob} />
           </mesh>
-          {/* Oak / laminate tabletop with gently rounded corners */}
-          <RoundedBox
-            name="oak-tabletop"
-            position={[0, height - 0.0125, 0]}
-            args={[width, 0.025, depth]}
-            radius={0.01}
-            smoothness={4}
-            castShadow={!xray}
-            receiveShadow={!xray}
-          >
-            <meshStandardMaterial
-              map={tableTex}
-              color={color}
-              roughness={tableRoughness}
-              transparent={xray}
-              opacity={xray ? 0.22 : 1}
-              depthWrite={!xray}
-              {...highlight}
-            />
-          </RoundedBox>
+          {/* Oak / laminate tabletop — compact single slab or bi-fold 680 mm 3-adult dining mode */}
+          {expanded ? (
+            <group name="oak-tabletop-bifold" position={[0, height - 0.0125, 0]}>
+              {(() => {
+                const expandedWidth = 0.68;
+                const halfW = expandedWidth / 2 - 0.002;
+                const matProps = {
+                  map: tableTex,
+                  color,
+                  roughness: tableRoughness,
+                  transparent: xray,
+                  opacity: xray ? 0.22 : 1,
+                  depthWrite: !xray,
+                  ...highlight,
+                };
+                return (
+                  <>
+                    {/* Left & right bi-fold leaves with crisp center seam */}
+                    <RoundedBox
+                      position={[-(halfW / 2 + 0.002), 0, 0]}
+                      args={[halfW, 0.025, depth]}
+                      radius={0.008}
+                      smoothness={4}
+                      castShadow={!xray}
+                      receiveShadow={!xray}
+                    >
+                      <meshStandardMaterial {...matProps} />
+                    </RoundedBox>
+                    <RoundedBox
+                      position={[halfW / 2 + 0.002, 0, 0]}
+                      args={[halfW, 0.025, depth]}
+                      radius={0.008}
+                      smoothness={4}
+                      castShadow={!xray}
+                      receiveShadow={!xray}
+                    >
+                      <meshStandardMaterial {...matProps} />
+                    </RoundedBox>
+                    {/* Flush brass/stainless fold hinges along the seam */}
+                    {[-depth * 0.3, depth * 0.3].map((hz) => (
+                      <mesh key={`hinge-${hz}`} position={[0, 0.013, hz]}>
+                        <boxGeometry args={[0.022, 0.0025, 0.05]} />
+                        <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.28} />
+                      </mesh>
+                    ))}
+                    {/* Fold-leaf support bar under center seam */}
+                    <mesh position={[0, -0.022, 0]}>
+                      <boxGeometry args={[0.42, 0.018, 0.04]} />
+                      <meshStandardMaterial color="#475569" metalness={0.65} roughness={0.38} />
+                    </mesh>
+                  </>
+                );
+              })()}
+            </group>
+          ) : (
+            <RoundedBox
+              name="oak-tabletop"
+              position={[0, height - 0.0125, 0]}
+              args={[width, 0.025, depth]}
+              radius={0.01}
+              smoothness={4}
+              castShadow={!xray}
+              receiveShadow={!xray}
+            >
+              <meshStandardMaterial
+                map={tableTex}
+                color={color}
+                roughness={tableRoughness}
+                transparent={xray}
+                opacity={xray ? 0.22 : 1}
+                depthWrite={!xray}
+                {...highlight}
+              />
+            </RoundedBox>
+          )}
         </>
       )}
     </group>

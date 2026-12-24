@@ -1,22 +1,73 @@
+import { useEffect } from 'react';
 import { VanScene } from './components/scene/VanScene';
 import { CameraToolbar } from './components/ui/CameraToolbar';
 import { ContextMenu } from './components/ui/ContextMenu';
-import { LeftSidebar } from './components/ui/LeftSidebar';
-import { RightSidebar } from './components/ui/RightSidebar';
+import { InspectorPanel } from './components/ui/InspectorPanel';
+import { LiveActionDock } from './components/ui/LiveActionDock';
+import { WorkbenchSidebar } from './components/ui/WorkbenchSidebar';
+import { CameraPreset, useVanStore } from './store/useVanStore';
+
+const CAMERA_KEY_MAP: Record<string, CameraPreset> = {
+  '1': 'perspective',
+  '2': 'top',
+  '3': 'left',
+  '4': 'right',
+  '5': 'rear',
+  '6': 'interior',
+};
 
 export default function App() {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const state = useVanStore.getState();
+
+      if (e.key === 'Escape') {
+        if (state.contextMenu) state.closeContextMenu();
+        if (state.selectedComponentId) state.selectComponent(null);
+        if (state.uiHidden) state.setUiHidden(false);
+        return;
+      }
+
+      const preset = CAMERA_KEY_MAP[e.key];
+      if (preset) {
+        state.setCameraPreset(preset);
+        return;
+      }
+
+      const lower = e.key.toLowerCase();
+      if (lower === 'g') {
+        state.setShowGrid(!state.showGrid);
+      } else if (lower === 'd') {
+        state.setShowDimensions(!state.showDimensions);
+      } else if (lower === 'h') {
+        state.setUiHidden(!state.uiHidden);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-slate-950">
       <VanScene />
       <CameraToolbar />
-      <LeftSidebar />
-      <RightSidebar />
+      <WorkbenchSidebar />
+      <InspectorPanel />
+      <LiveActionDock />
       <ContextMenu />
-
-      {/* Subtle Navigation Hint */}
-      <div className="pointer-events-none fixed bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full border border-slate-800/80 bg-slate-900/75 px-3.5 py-1 text-[11px] text-slate-400 backdrop-blur-md">
-        Left-drag to orbit · Right-drag to pan · Scroll to zoom · Right-click item for options
-      </div>
     </main>
   );
 }

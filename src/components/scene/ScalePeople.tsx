@@ -276,8 +276,14 @@ export function ScalePeople({ floorY }: { floorY: number }) {
   const TALL_SCALE = 1.85 / 1.75; // 1.85 m (~6'1") tall adult relative to 1.75 m base silhouette
   const bunkOpen = showHangingBunk && !hangingBunkFolded;
   const isFrontLounge = layoutPreset === 'front-lounge';
-  const bunkSideSign: 1 | -1 = isFrontLounge ? (driveSide === 'RHD' ? 1 : -1) : -1;
-  const bunkTopY = 1.0 + 0.046 + 0.09; // bunk frame bottom + frame + mattress = 1.136 m
+  const bunkSideSign: 1 | -1 = isFrontLounge
+    ? driveSide === 'RHD'
+      ? 1
+      : -1
+    : driveSide === 'RHD'
+      ? -1
+      : 1;
+  const bunkTopY = 1.16 + 0.046 + 0.09; // bunk frame bottom + frame + mattress = 1.296 m
 
   if (peoplePose === 'cab') {
     const cabSeatTopY = 0.52 - floorY;
@@ -346,13 +352,13 @@ export function ScalePeople({ floorY }: { floorY: number }) {
         <group name="scale-people-sofa-twin">
           <PersonSilhouette
             pose="seated"
-            position={[-0.5, 0.54, 2.1]}
+            position={[-0.5, 0.5, 2.1]}
             rotation={[0, Math.PI / 2, 0]}
             scale={TALL_SCALE}
           />
           <PersonSilhouette
             pose="seated"
-            position={[0.5, 0.54, 2.5]}
+            position={[0.5, 0.5, 2.5]}
             rotation={[0, -Math.PI / 2, 0]}
           />
         </group>
@@ -363,13 +369,13 @@ export function ScalePeople({ floorY }: { floorY: number }) {
       <group name="scale-people-bed-twin">
         <PersonSilhouette
           pose="lying"
-          position={[-0.38, 0.54, 2.35]}
+          position={[-0.38, 0.5, 2.35]}
           rotation={[0, Math.PI, 0]}
           scale={TALL_SCALE}
         />
         <PersonSilhouette
           pose="lying"
-          position={[0.38, 0.54, 2.35]}
+          position={[0.38, 0.5, 2.35]}
           rotation={[0, Math.PI, 0]}
           scale={0.94}
         />

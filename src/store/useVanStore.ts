@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { DriveSide, FloorVariant } from '../data/vanSpecs';
 import type { FanPosition, SolarLayoutId } from '../components/scene/RoofEquipment';
 import type {
@@ -25,6 +26,7 @@ export type ShellVisibilityMode = 'solid' | 'xray' | 'hidden';
 export type RearDoorAngle = 0 | 90 | 180 | 270;
 export type CabSeat = 'driver' | 'bench';
 export type CabSeparation = 'open' | 'bulkhead' | 'curtains' | 'divider';
+export type WorkbenchTab = 'layout' | 'build' | 'style' | 'parts';
 
 export type CameraPreset =
   | 'perspective'
@@ -68,6 +70,89 @@ export interface ContextMenuState {
   y: number;
 }
 
+interface ComponentOverride {
+  position: { x: number; y: number; z: number };
+  visible: boolean;
+}
+
+const DEFAULT_PERSISTED_SETTINGS = {
+  // Default to UK version (RHD: steering wheel on right, sliding door on left/nearside)
+  driveSide: 'RHD' as DriveSide,
+  floorVariant: 'FWD_LOW' as FloorVariant,
+  cabSeparation: 'divider' as CabSeparation,
+  cabDividerMode: 'solid' as ShellVisibilityMode,
+  cabCurtainsOpen: true,
+  slidingDoorOpen: false,
+  rearDoorAngle: 0 as RearDoorAngle,
+  rearFacing: { driver: false, bench: false } as Record<CabSeat, boolean>,
+  bedExpanded: false,
+  toiletSlidOut: false,
+  tableExpanded: false,
+  showCabTable: false,
+  galleyExtensionOpen: false,
+  rearShowerOpen: false,
+  payloadWetWater: true,
+  payloadAdults: 3 as 1 | 2 | 3,
+  payloadLimitKg: 950 as 750 | 950 | 1100,
+  fanPosition: 'front' as FanPosition,
+  solarRackMode: 'solid' as ShellVisibilityMode,
+  solarPanelsMode: 'solid' as ShellVisibilityMode,
+  solarLayoutId: 'fourPack' as SolarLayoutId,
+  showWallLining: true,
+  showCeilingLining: true,
+  showInsulation: true,
+  showFloor: true,
+  subfloorThickness: 12 as SubfloorThickness,
+  floorMaterial: 'lvt' as FloorMaterial,
+  showLTrack: true,
+  lTrackFinish: 'black' as LTrackFinish,
+  lTrackFloor: true,
+  lTrackWalls: true,
+  lTrackCeiling: true,
+  showHangingBunk: true,
+  hangingBunkFolded: false,
+  bunkFrameFinish: 'black' as BunkFrameFinish,
+  showSleepDivider: true,
+  showSleepCurtains: true,
+  sleepCurtainsOpen: true,
+  lightsCeiling: true,
+  lightsCabinets: true,
+  lightsSofas: true,
+  peoplePose: 'off' as PeoplePose,
+  plyFinish: 'natural' as PlyFinish,
+  benchPlyFinish: 'natural' as PlyFinish,
+  wallMaterial: 'ply' as LiningMaterial,
+  ceilingMaterial: 'ply' as LiningMaterial,
+  cushionMaterial: 'slate' as CushionMaterial,
+  kitchenFinish: 'darkSlate' as KitchenFinish,
+  worktopFinish: 'oak' as WorktopFinish,
+  tableFinish: 'oak' as WorktopFinish,
+  shell: {
+    roof: 'xray',
+    leftWall: 'solid',
+    rightWall: 'solid',
+    rearDoors: 'solid',
+    cab: 'solid',
+  } as ShellVisibility,
+  sofaCushionsMode: 'solid' as ShellVisibilityMode,
+  sofaBoxesMode: 'solid' as ShellVisibilityMode,
+  itemModes: {} as Record<string, ShellVisibilityMode>,
+  showGrid: true,
+  showDimensions: false,
+  cameraPreset: 'perspective' as CameraPreset,
+  layoutPreset: 'lengthwise-twin' as LayoutPresetId,
+  activeTab: 'layout' as WorkbenchTab,
+  workbenchCollapsed: false,
+};
+
+type PersistedVanState = typeof DEFAULT_PERSISTED_SETTINGS & {
+  componentOverrides?: Record<string, ComponentOverride>;
+};
+
+const PERSIST_KEYS = Object.keys(
+  DEFAULT_PERSISTED_SETTINGS,
+) as (keyof typeof DEFAULT_PERSISTED_SETTINGS)[];
+
 interface VanState {
   // Vehicle configuration
   driveSide: DriveSide;
@@ -82,6 +167,18 @@ interface VanState {
   bedExpanded: boolean;
   /** Long Twin layout: slides the BOXIO toilet drawer out from the sliding-door-side sofa into the front cargo bay */
   toiletSlidOut: boolean;
+  /** Long Twin layout: unfolds bi-fold Lagun dining table (450 -> 680 mm) */
+  tableExpanded: boolean;
+  /** Removable pedestal table between swiveled front cab seats */
+  showCabTable: boolean;
+  /** Flip-up worktop extension leaf on kitchen galley / fridge run */
+  galleyExtensionOpen: boolean;
+  /** Rear-door outdoor shower wand, curtain frame & teak mat */
+  rearShowerOpen: boolean;
+  /** Payload calculator settings */
+  payloadWetWater: boolean;
+  payloadAdults: 1 | 2 | 3;
+  payloadLimitKg: 750 | 950 | 1100;
   fanPosition: FanPosition;
   solarRackMode: ShellVisibilityMode;
   solarPanelsMode: ShellVisibilityMode;
@@ -127,6 +224,9 @@ interface VanState {
   detailsComponentId: string | null;
   showGrid: boolean;
   showDimensions: boolean;
+  uiHidden: boolean;
+  activeTab: WorkbenchTab;
+  workbenchCollapsed: boolean;
 
   // Camera
   cameraPreset: CameraPreset;
@@ -148,6 +248,13 @@ interface VanState {
   setRearFacing: (seat: CabSeat, rear: boolean) => void;
   setBedExpanded: (expanded: boolean) => void;
   setToiletSlidOut: (slidOut: boolean) => void;
+  setTableExpanded: (expanded: boolean) => void;
+  setShowCabTable: (show: boolean) => void;
+  setGalleyExtensionOpen: (open: boolean) => void;
+  setRearShowerOpen: (open: boolean) => void;
+  setPayloadWetWater: (wet: boolean) => void;
+  setPayloadAdults: (adults: 1 | 2 | 3) => void;
+  setPayloadLimitKg: (limit: 750 | 950 | 1100) => void;
   setFanPosition: (pos: FanPosition) => void;
   setSolarRackMode: (mode: ShellVisibilityMode) => void;
   setSolarPanelsMode: (mode: ShellVisibilityMode) => void;
@@ -172,6 +279,7 @@ interface VanState {
   setLightsCeiling: (on: boolean) => void;
   setLightsCabinets: (on: boolean) => void;
   setLightsSofas: (on: boolean) => void;
+  setAllLights: (on: boolean) => void;
   setPeoplePose: (pose: PeoplePose) => void;
   setPlyFinish: (finish: PlyFinish) => void;
   setBenchPlyFinish: (finish: PlyFinish) => void;
@@ -191,6 +299,9 @@ interface VanState {
   applyCutawayPreset: (preset: 'open' | 'xray' | 'full') => void;
   setShowGrid: (show: boolean) => void;
   setShowDimensions: (show: boolean) => void;
+  setUiHidden: (hidden: boolean) => void;
+  setActiveTab: (tab: WorkbenchTab) => void;
+  setWorkbenchCollapsed: (collapsed: boolean) => void;
   setCameraPreset: (preset: CameraPreset) => void;
   setLayoutPreset: (presetId: LayoutPresetId) => void;
   toggleComponentVisibility: (id: string) => void;
@@ -201,76 +312,36 @@ interface VanState {
     axis: 'x' | 'y' | 'z',
     value: number,
   ) => void;
+  resetComponentPosition: (id: string) => void;
   resetLayout: () => void;
+  resetAllSettings: () => void;
 }
 
-export const useVanStore = create<VanState>((set) => ({
-  // Default to UK version (RHD: steering wheel on right, sliding door on left/nearside)
-  driveSide: 'RHD',
-  floorVariant: 'FWD_LOW',
-  cabSeparation: 'divider',
-  cabDividerMode: 'solid',
-  cabCurtainsOpen: true,
-  slidingDoorOpen: false,
-  rearDoorAngle: 0,
-  rearFacing: { driver: false, bench: false },
-  bedExpanded: false,
-  toiletSlidOut: false,
-  fanPosition: 'front',
-  solarRackMode: 'solid',
-  solarPanelsMode: 'solid',
-  solarLayoutId: 'fourPack',
-  showWallLining: true,
-  showCeilingLining: true,
-  showInsulation: true,
-  showFloor: true,
-  subfloorThickness: 12,
-  floorMaterial: 'lvt',
-  showLTrack: true,
-  lTrackFinish: 'black',
-  lTrackFloor: true,
-  lTrackWalls: true,
-  lTrackCeiling: true,
-  showHangingBunk: true,
-  hangingBunkFolded: false,
-  bunkFrameFinish: 'black',
-  showSleepDivider: true,
-  showSleepCurtains: true,
-  sleepCurtainsOpen: true,
-  lightsCeiling: true,
-  lightsCabinets: true,
-  lightsSofas: true,
-  peoplePose: 'off',
-  plyFinish: 'natural',
-  benchPlyFinish: 'natural',
-  wallMaterial: 'ply',
-  ceilingMaterial: 'ply',
-  cushionMaterial: 'slate',
-  kitchenFinish: 'darkSlate',
-  worktopFinish: 'oak',
-  tableFinish: 'oak',
+function getFreshDefaults() {
+  return {
+    ...DEFAULT_PERSISTED_SETTINGS,
+    rearFacing: { ...DEFAULT_PERSISTED_SETTINGS.rearFacing },
+    shell: { ...DEFAULT_PERSISTED_SETTINGS.shell },
+    itemModes: {},
+  };
+}
 
-  shell: {
-    roof: 'xray',
-    leftWall: 'solid',
-    rightWall: 'solid',
-    rearDoors: 'solid',
-    cab: 'solid',
-  },
-  sofaCushionsMode: 'solid',
-  sofaBoxesMode: 'solid',
-  itemModes: {},
-  contextMenu: null,
-  detailsComponentId: null,
-  showGrid: true,
-  showDimensions: false,
+export const useVanStore = create<VanState>()(
+  persist(
+    (set) => ({
+      ...getFreshDefaults(),
 
-  cameraPreset: 'perspective',
-  cameraRequestCount: 0,
+      contextMenu: null,
+      detailsComponentId: null,
+      uiHidden: false,
 
-  layoutPreset: 'lengthwise-twin',
-  components: getComponentsForPreset('lengthwise-twin', 'RHD'),
-  selectedComponentId: null,
+      cameraRequestCount: 0,
+
+      components: getComponentsForPreset(
+        DEFAULT_PERSISTED_SETTINGS.layoutPreset,
+        DEFAULT_PERSISTED_SETTINGS.driveSide,
+      ),
+      selectedComponentId: null,
 
   setDriveSide: (driveSide) =>
     set((state) => {
@@ -303,6 +374,24 @@ export const useVanStore = create<VanState>((set) => ({
     set((state) => ({ rearFacing: { ...state.rearFacing, [seat]: rear } })),
   setBedExpanded: (bedExpanded) => set({ bedExpanded }),
   setToiletSlidOut: (toiletSlidOut) => set({ toiletSlidOut }),
+  setTableExpanded: (tableExpanded) => set({ tableExpanded }),
+  setShowCabTable: (showCabTable) => set({ showCabTable }),
+  setGalleyExtensionOpen: (galleyExtensionOpen) => set({ galleyExtensionOpen }),
+  setRearShowerOpen: (rearShowerOpen) =>
+    set((state) => {
+      if (!rearShowerOpen) return { rearShowerOpen: false };
+      return {
+        rearShowerOpen: true,
+        rearDoorAngle: state.rearDoorAngle === 0 ? 90 : state.rearDoorAngle,
+        shell:
+          state.shell.rearDoors === 'hidden'
+            ? { ...state.shell, rearDoors: 'solid' }
+            : state.shell,
+      };
+    }),
+  setPayloadWetWater: (payloadWetWater) => set({ payloadWetWater }),
+  setPayloadAdults: (payloadAdults) => set({ payloadAdults }),
+  setPayloadLimitKg: (payloadLimitKg) => set({ payloadLimitKg }),
   setFanPosition: (fanPosition) => set({ fanPosition }),
   setSolarRackMode: (solarRackMode) => set({ solarRackMode }),
   setSolarPanelsMode: (solarPanelsMode) => set({ solarPanelsMode }),
@@ -327,6 +416,8 @@ export const useVanStore = create<VanState>((set) => ({
   setLightsCeiling: (lightsCeiling) => set({ lightsCeiling }),
   setLightsCabinets: (lightsCabinets) => set({ lightsCabinets }),
   setLightsSofas: (lightsSofas) => set({ lightsSofas }),
+  setAllLights: (on) =>
+    set({ lightsCeiling: on, lightsCabinets: on, lightsSofas: on }),
   setPeoplePose: (peoplePose) => set({ peoplePose }),
   setPlyFinish: (plyFinish) => set({ plyFinish }),
   setBenchPlyFinish: (benchPlyFinish) => set({ benchPlyFinish }),
@@ -398,6 +489,9 @@ export const useVanStore = create<VanState>((set) => ({
 
   setShowGrid: (showGrid) => set({ showGrid }),
   setShowDimensions: (showDimensions) => set({ showDimensions }),
+  setUiHidden: (uiHidden) => set({ uiHidden, contextMenu: null }),
+  setActiveTab: (activeTab) => set({ activeTab }),
+  setWorkbenchCollapsed: (workbenchCollapsed) => set({ workbenchCollapsed }),
 
   setCameraPreset: (cameraPreset) =>
     set((state) => ({
@@ -410,6 +504,9 @@ export const useVanStore = create<VanState>((set) => ({
       layoutPreset,
       bedExpanded: false,
       toiletSlidOut: false,
+      tableExpanded: false,
+      galleyExtensionOpen: false,
+      rearShowerOpen: false,
       components: getComponentsForPreset(layoutPreset, state.driveSide),
       selectedComponentId: null,
     })),
@@ -437,11 +534,152 @@ export const useVanStore = create<VanState>((set) => ({
       ),
     })),
 
+  resetComponentPosition: (id) =>
+    set((state) => {
+      const defaults = getComponentsForPreset(state.layoutPreset, state.driveSide);
+      const target = defaults.find((c) => c.id === id);
+      if (!target) return state;
+      return {
+        components: state.components.map((c) =>
+          c.id === id ? { ...c, position: { ...target.position } } : c,
+        ),
+      };
+    }),
+
   resetLayout: () =>
     set((state) => ({
       bedExpanded: false,
       toiletSlidOut: false,
+      tableExpanded: false,
+      galleyExtensionOpen: false,
+      rearShowerOpen: false,
+      itemModes: {},
       components: getComponentsForPreset(state.layoutPreset, state.driveSide),
       selectedComponentId: null,
     })),
-}));
+
+  resetAllSettings: () => {
+    set((state) => ({
+      ...getFreshDefaults(),
+      components: getComponentsForPreset(
+        DEFAULT_PERSISTED_SETTINGS.layoutPreset,
+        DEFAULT_PERSISTED_SETTINGS.driveSide,
+      ),
+      selectedComponentId: null,
+      contextMenu: null,
+      detailsComponentId: null,
+      uiHidden: false,
+      cameraRequestCount: state.cameraRequestCount + 1,
+    }));
+    try {
+      useVanStore.persist.clearStorage();
+    } catch {
+      // Ignore storage errors (e.g., restricted browsing modes)
+    }
+  },
+    }),
+    {
+      name: 'esprinter-camper-visualizer-settings',
+      version: 2,
+      migrate: (persistedState, version) => {
+        const state = (persistedState ?? {}) as Partial<PersistedVanState>;
+        if (version < 2 && state.componentOverrides) {
+          const next = { ...state.componentOverrides };
+          delete next['middle-infill'];
+          delete next['electrical-box'];
+          state.componentOverrides = next;
+        }
+        return state;
+      },
+      storage: createJSONStorage(() => localStorage),
+      partialize: (state): PersistedVanState => {
+        const picked = {} as Record<string, unknown>;
+        for (const key of PERSIST_KEYS) {
+          picked[key] = state[key];
+        }
+        const componentOverrides: Record<string, ComponentOverride> = {};
+        for (const c of state.components) {
+          componentOverrides[c.id] = {
+            position: { x: c.position.x, y: c.position.y, z: c.position.z },
+            visible: c.visible,
+          };
+        }
+        return {
+          ...(picked as typeof DEFAULT_PERSISTED_SETTINGS),
+          componentOverrides,
+        };
+      },
+      merge: (persistedState, currentState): VanState => {
+        const persisted = (persistedState ?? {}) as Partial<PersistedVanState>;
+        const {
+          componentOverrides,
+          shell: persistedShell,
+          rearFacing: persistedRearFacing,
+          layoutPreset: persistedPreset,
+          driveSide: persistedDriveSide,
+          ...rest
+        } = persisted;
+
+        const layoutPreset: LayoutPresetId =
+          persistedPreset && persistedPreset in LAYOUT_PRESETS
+            ? persistedPreset
+            : currentState.layoutPreset;
+
+        const driveSide: DriveSide =
+          persistedDriveSide === 'LHD' || persistedDriveSide === 'RHD'
+            ? persistedDriveSide
+            : currentState.driveSide;
+
+        const mergedComponents = getComponentsForPreset(layoutPreset, driveSide).map((c) => {
+          const override = componentOverrides?.[c.id];
+          if (!override) return c;
+          const pos = override.position;
+          const validPos =
+            pos &&
+            typeof pos.x === 'number' &&
+            Number.isFinite(pos.x) &&
+            typeof pos.y === 'number' &&
+            Number.isFinite(pos.y) &&
+            typeof pos.z === 'number' &&
+            Number.isFinite(pos.z);
+          return {
+            ...c,
+            position: validPos ? { x: pos.x, y: pos.y, z: pos.z } : c.position,
+            visible:
+              typeof override.visible === 'boolean' ? override.visible : c.visible,
+          };
+        });
+
+        const safeRest: Partial<VanState> = {};
+        for (const key of PERSIST_KEYS) {
+          if (key === 'shell' || key === 'rearFacing' || key === 'layoutPreset' || key === 'driveSide') {
+            continue;
+          }
+          if (key in rest && rest[key as keyof typeof rest] !== undefined) {
+            (safeRest as Record<string, unknown>)[key] = rest[key as keyof typeof rest];
+          }
+        }
+
+        return {
+          ...currentState,
+          ...safeRest,
+          driveSide,
+          layoutPreset,
+          shell: {
+            ...currentState.shell,
+            ...(persistedShell ?? {}),
+          },
+          rearFacing: {
+            ...currentState.rearFacing,
+            ...(persistedRearFacing ?? {}),
+          },
+          itemModes:
+            rest.itemModes && typeof rest.itemModes === 'object'
+              ? { ...rest.itemModes }
+              : currentState.itemModes,
+          components: mergedComponents,
+        };
+      },
+    },
+  ),
+);

@@ -21,6 +21,7 @@ import { HangingBunk } from './HangingBunk';
 import { SleepAreaDivider } from './SleepAreaDivider';
 import { ScalePeople } from './ScalePeople';
 import { InteriorLighting } from './InteriorLighting';
+import { ThreeAdultFeatures } from './ThreeAdultFeatures';
 
 interface ItemProps {
   item: CamperComponent;
@@ -59,7 +60,6 @@ function WetRoomRoundedRail({
     const xRail = kitchenX - inwardSign * inset;
     const zRail = rearDoorZ - inset;
     const zBend0 = Math.min(kitchenOpenZ1, rearDoorZ) - bend;
-    const xBend1 = kitchenX - inwardSign * bend;
     const pts: THREE.Vector3[] = [
       new THREE.Vector3(xRail, rodY, kitchenOpenZ0 + 0.015),
       new THREE.Vector3(xRail, rodY, zBend0),
@@ -165,7 +165,6 @@ function WetRoomRearTopBand({
   lip,
   band,
   cy,
-  cx,
   ceilingH,
   wallTaper,
   inwardSign,
@@ -180,7 +179,6 @@ function WetRoomRearTopBand({
   lip: number;
   band: number;
   cy: number;
-  cx: number;
   ceilingH: number;
   wallTaper: number;
   inwardSign: 1 | -1;
@@ -493,168 +491,6 @@ function SingleZoneHob() {
   );
 }
 
-const BUNGEE_R = 0.005;
-const HOLE_R = 0.007;
-/**
- * Inward depth of the U into the cabinet (100 mm).
- * Side/bottom lip thickness matches rack `panel` (shelf ply) — passed in, not hardcoded.
- */
-const BAY_LIP_D = 0.1;
-/** Inner bottom corner radius of the U cutout (clamped to lip size). */
-const BAY_U_RADIUS = 0.014;
-
-const rubberMat = { color: '#1e293b', roughness: 0.85 };
-
-/**
- * Full-height inward U for one bay opening (sides + bottom rail).
- * `lip` = shelf ply thickness (same as bottom/back/end panels).
- * Extruded by BAY_LIP_D into the cabinet; inner bottom corners radiused.
- */
-function createBayUOpeningGeometry(
-  bayWidth: number,
-  height: number,
-  lip: number,
-): THREE.BufferGeometry {
-  const hw = bayWidth / 2;
-  const depth = BAY_LIP_D;
-  const r = Math.min(BAY_U_RADIUS, lip * 0.9);
-  const s = new THREE.Shape();
-  // Outer rectangle, open at the top of the inner U
-  s.moveTo(-hw, 0);
-  s.lineTo(hw, 0);
-  s.lineTo(hw, height);
-  s.lineTo(hw - lip, height);
-  s.lineTo(hw - lip, lip + r);
-  s.quadraticCurveTo(hw - lip, lip, hw - lip - r, lip);
-  s.lineTo(-hw + lip + r, lip);
-  s.quadraticCurveTo(-hw + lip, lip, -hw + lip, lip + r);
-  s.lineTo(-hw + lip, height);
-  s.lineTo(-hw, height);
-  s.lineTo(-hw, 0);
-  const geom = new THREE.ExtrudeGeometry(s, {
-    depth,
-    bevelEnabled: false,
-    curveSegments: 8,
-  });
-  geom.translate(0, 0, -depth / 2);
-  // Extrude (+Z) → world X; shape X → world Z
-  geom.rotateY(-Math.PI / 2);
-  return geom;
-}
-
-/** Toggle / knot tie-off at a cord end. */
-function BungeeTieOff({ position }: { position: [number, number, number] }) {
-  return (
-    <group name="bungee-tie-off" position={position}>
-      <mesh>
-        <sphereGeometry args={[0.009, 10, 8]} />
-        <meshStandardMaterial {...rubberMat} />
-      </mesh>
-      <mesh rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.0035, 0.0035, 0.018, 8]} />
-        <meshStandardMaterial {...rubberMat} />
-      </mesh>
-    </group>
-  );
-}
-
-/**
- * Bungees pass through drilled holes in end uprights + dividers;
- * each bay run has tie-offs just outside both holes.
- */
-function ThroughPlyBungees({
-  bayLen,
-  panel,
-  cordYs,
-  holeX,
-  bayCentres,
-  uprightZs,
-}: {
-  bayLen: number;
-  panel: number;
-  cordYs: number[];
-  holeX: number;
-  bayCentres: number[];
-  /** Z centres of the four uprights (end, div, div, end) along the rack */
-  uprightZs: number[];
-}) {
-  const cordLen = bayLen + panel * 0.85;
-  return (
-    <group name="through-ply-bungees">
-      {/* Drill holes on each upright at each cord height */}
-      {uprightZs.map((uz, ui) =>
-        cordYs.map((y) => (
-          <mesh
-            key={`hole-${ui}-${y}`}
-            position={[holeX, y, uz]}
-            rotation={[Math.PI / 2, 0, 0]}
-          >
-            <cylinderGeometry args={[HOLE_R, HOLE_R, panel + 0.002, 12]} />
-            <meshStandardMaterial color="#0f172a" roughness={0.9} />
-          </mesh>
-        )),
-      )}
-      {/* Per-bay cord runs through bordering uprights + end tie-offs */}
-      {bayCentres.map((cz, bi) => {
-        const z0 = uprightZs[bi];
-        const z1 = uprightZs[bi + 1];
-        return cordYs.map((y) => (
-          <group key={`run-${bi}-${y}`}>
-            <mesh position={[holeX, y, cz]} rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[BUNGEE_R, BUNGEE_R, cordLen, 10]} />
-              <meshStandardMaterial {...rubberMat} />
-            </mesh>
-            <BungeeTieOff position={[holeX, y, z0 - panel / 2 - 0.01]} />
-            <BungeeTieOff position={[holeX, y, z1 + panel / 2 + 0.01]} />
-          </group>
-        ));
-      })}
-    </group>
-  );
-}
-
-/**
- * Full-height U cutout at a bay opening — extruded into the cabinet
- * (not into the aisle). Side lips + bottom rail, radiused inner corners.
- */
-function BayUOpening({
-  bayWidth,
-  height,
-  lip,
-  inwardSign,
-  frontX,
-  bayZ,
-  material,
-}: {
-  bayWidth: number;
-  height: number;
-  /** Must match rack shelf ply (`panel`). */
-  lip: number;
-  inwardSign: number;
-  frontX: number;
-  bayZ: number;
-  material: Record<string, unknown>;
-}) {
-  const geom = useMemo(
-    () => createBayUOpeningGeometry(bayWidth, height, lip),
-    [bayWidth, height, lip],
-  );
-  // Centre of the 100 mm depth sits just inside the front face; scale flips so
-  // extrusion points into the rack (−aisle).
-  return (
-    <mesh
-      name="bay-u-opening"
-      geometry={geom}
-      position={[frontX - inwardSign * (BAY_LIP_D / 2), -height / 2, bayZ]}
-      scale={[-inwardSign, 1, 1]}
-      castShadow
-      receiveShadow
-    >
-      <meshStandardMaterial {...material} />
-    </mesh>
-  );
-}
-
 /**
  * Trapezoidal side/carcass profile following the angled upper Sprinter wall.
  * Front (aisle-facing) face stays vertical; back (wall-facing) face leans outward at the bottom
@@ -964,6 +800,7 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
 
   const cy = mm(item.position.y) + h / 2;
   const bedExpanded = useVanStore((s) => s.bedExpanded);
+  const tableExpanded = useVanStore((s) => s.tableExpanded);
   const toiletSlidOut = useVanStore((s) => s.toiletSlidOut);
   const layoutPreset = useVanStore((s) => s.layoutPreset);
   const driveSide = useVanStore((s) => s.driveSide);
@@ -1786,7 +1623,6 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
               lip={lip}
               band={topBand}
               cy={cy + floorY}
-              cx={cx}
               ceilingH={ceilingH}
               wallTaper={wallTaper}
               inwardSign={inwardSign}
@@ -1869,6 +1705,7 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
               tableTex={tableMeta.textured && !itemXray ? plyTexture : undefined}
               tableRoughness={tableMeta.roughness}
               xray={itemXray}
+              expanded={tableExpanded}
               mountX={driveSide === 'RHD' ? 0.281 : -0.281}
               {...finish}
             />
@@ -1950,6 +1787,70 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
           />
           <Edges color={edgeColor} threshold={20} />
         </mesh>
+      )}
+
+      {/* Under-slung 60 L insulated grey waste water tank with drain valve */}
+      {item.visualType === 'greyWaterTank' && (
+        <group name="grey-water-tank">
+          <RoundedBox args={[w, h, d]} radius={0.025} smoothness={2} castShadow receiveShadow>
+            <meshStandardMaterial
+              color={item.color}
+              roughness={0.78}
+              metalness={0.08}
+              emissive={emissive}
+              emissiveIntensity={emissiveIntensity}
+            />
+            <Edges color={edgeColor} threshold={20} />
+          </RoundedBox>
+          {/* Mounting straps */}
+          {[-d * 0.28, d * 0.28].map((sz) => (
+            <mesh key={`strap-${sz}`} position={[0, -0.005, sz]}>
+              <boxGeometry args={[w + 0.016, h + 0.016, 0.032]} />
+              <meshStandardMaterial color="#94a3b8" metalness={0.75} roughness={0.35} />
+            </mesh>
+          ))}
+          {/* Top inlet collar from galley sink */}
+          <mesh position={[0, h / 2 + 0.025, -d * 0.18]}>
+            <cylinderGeometry args={[0.028, 0.03, 0.05, 14]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.65} />
+          </mesh>
+          {/* Bottom drain valve */}
+          <mesh position={[inwardSign * (w / 2 - 0.04), -h / 2 - 0.02, d * 0.34]}>
+            <cylinderGeometry args={[0.018, 0.022, 0.045, 12]} />
+            <meshStandardMaterial color="#ef4444" roughness={0.45} />
+          </mesh>
+        </group>
+      )}
+
+      {/* Autoterm Air 2D 2 kW auxiliary heater housing */}
+      {item.visualType === 'auxHeater' && (
+        <group name="aux-heater-unit">
+          <RoundedBox args={[w, h, d]} radius={0.016} smoothness={2} castShadow receiveShadow>
+            <meshStandardMaterial
+              color="#334155"
+              roughness={0.48}
+              metalness={0.55}
+              emissive={emissive}
+              emissiveIntensity={emissiveIntensity}
+            />
+            <Edges color={edgeColor} threshold={20} />
+          </RoundedBox>
+          {/* Accent amber service cover */}
+          <mesh position={[0, h / 2 + 0.003, 0]}>
+            <boxGeometry args={[w - 0.018, 0.008, d - 0.06]} />
+            <meshStandardMaterial color={item.color} roughness={0.45} metalness={0.25} />
+          </mesh>
+          {/* Warm air outlet collar & duct nozzle */}
+          <mesh position={[0, 0, d / 2 + 0.018]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.032, 0.032, 0.04, 16]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.5} metalness={0.4} />
+          </mesh>
+          {/* Intake grill */}
+          <mesh position={[0, 0, -(d / 2 + 0.008)]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.03, 0.03, 0.018, 16]} />
+            <meshStandardMaterial color="#64748b" roughness={0.4} metalness={0.7} />
+          </mesh>
+        </group>
       )}
     </group>
   );
@@ -2069,6 +1970,7 @@ export function InteriorComponents() {
       <SleepAreaDivider floorY={floorY} />
       <ScalePeople floorY={floorY} />
       <InteriorLighting floorY={floorY} />
+      <ThreeAdultFeatures floorY={floorY} plyTexture={plyTexture} />
     </group>
   );
 }
