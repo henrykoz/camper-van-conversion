@@ -408,7 +408,7 @@ export interface AluFrameBom {
  */
 export function estimateAluFrameBom(
   components: CamperComponent[],
-  layoutPreset: LayoutPresetId,
+  _layoutPreset: LayoutPresetId,
 ): AluFrameBom {
   let m3030 = 0;
   let m2020 = 0;
@@ -474,11 +474,9 @@ export function estimateAluFrameBom(
         break;
       }
       case 'bed': {
-        if (layoutPreset === 'transverse') {
-          m3030 += 4 * (w + d) + 4 * 0.78 + 3 * w;
-          brackets += 16;
-          braces += 4;
-        }
+        m3030 += 4 * (w + d) + 4 * 0.78 + 3 * w;
+        brackets += 16;
+        braces += 4;
         break;
       }
       default:

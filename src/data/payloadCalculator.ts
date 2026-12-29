@@ -85,7 +85,7 @@ export function calculatePayload(params: PayloadParams): PayloadBreakdown {
   if (params.showCeilingLining) addEnv(14, 1687);
   if (params.showInsulation) addEnv(10, 1687);
   if (params.showLTrack) addEnv(12, 1687);
-  if (params.showHangingBunk && params.layoutPreset !== 'transverse') {
+  if (params.showHangingBunk) {
     addEnv(18, params.layoutPreset === 'front-lounge' ? 1005 : 2400);
   }
   if (params.cabSeparation === 'divider' || params.cabSeparation === 'bulkhead') {

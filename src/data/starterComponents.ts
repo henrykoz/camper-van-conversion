@@ -40,7 +40,6 @@ export type ComponentVisualType =
   | 'box';
 
 export type LayoutPresetId =
-  | 'transverse'
   | 'lengthwise-twin'
   | 'front-lounge';
 
@@ -207,196 +206,6 @@ export const CATEGORY_LABELS: Record<ComponentCategory, string> = {
   seating: 'Seating',
   bathroom: 'Bathroom',
 };
-
-export const TRANSVERSE_COMPONENTS: CamperComponent[] = [
-  {
-    id: 'bed-platform',
-    name: 'Rear Transverse Bed',
-    category: 'sleeping',
-    visualType: 'bed',
-    dimensions: { width: 1680, depth: 1400, height: 180 },
-    position: { x: 0, y: 780, z: 1960 },
-    color: '#cbd5e1',
-    visible: true,
-    notes:
-      'Elevated 1,680 × 1,400 mm transverse bed sized to fit flush between the lined ply walls (1,787 mm bare − 2 × 50 mm ribs/ply).',
-  },
-  {
-    id: 'kitchen-galley',
-    name: 'Kitchen Galley Unit',
-    category: 'kitchen',
-    visualType: 'galley',
-    dimensions: { width: 500, depth: 1300, height: 880 },
-    position: { x: -593, y: 0, z: 580 },
-    color: '#d6b98c',
-    visible: true,
-    notes:
-      'Offside oak-top galley with recessed stainless sink and single-zone induction hob, flush to the lined wall.',
-  },
-  {
-    id: 'compressor-fridge',
-    name: 'LIKEEM 59L 12V Fridge',
-    category: 'cooling',
-    visualType: 'fridge',
-    dimensions: { width: 450, depth: 470, height: 630 },
-    position: { x: 615, y: 0, z: 1440 },
-    color: '#334155',
-    visible: true,
-    notes:
-      'LIKEEM 59L 12V/24V dual-zone compressor fridge/freezer (Amazon B0HF7WSLRW: 470 W × 450 D × 630 H mm) placed by the sliding door for inside/outside access.',
-    priceGbp: 203.99,
-    productUrl: 'https://www.amazon.co.uk/dp/B0HF7WSLRW',
-  },
-  {
-    id: 'electrical-box',
-    name: 'Electrical & Battery Box',
-    category: 'utilities',
-    visualType: 'electrical',
-    dimensions: { width: 320, depth: 1100, height: 520 },
-    position: { x: 680, y: 0, z: 1960 },
-    color: '#475569',
-    visible: true,
-    notes:
-      'Wheel-arch housing for LiFePO4 house battery bank, MPPT solar charger, and inverter — kept dry on the side opposite the water system.',
-  },
-  {
-    id: 'water-tank',
-    name: 'Under-Sink Fresh Water Jerrycan (25L)',
-    category: 'utilities',
-    visualType: 'waterTank',
-    dimensions: { width: 260, depth: 300, height: 380 },
-    position: { x: -580, y: 15, z: 1030 },
-    color: '#38bdf8',
-    visible: true,
-    notes:
-      'Lightweight 25 L food-grade HDPE fresh water jerrycan tucked directly under the galley sink next to the grey jerrycan — saves ~81.5 kg wet vs a 100 L tank and is easy to lift out to refill.',
-    priceGbp: 18,
-    priceEstimate: true,
-  },
-  {
-    id: 'water-pump',
-    name: '12V Water Pump (Shurflo-class)',
-    category: 'utilities',
-    visualType: 'waterPump',
-    dimensions: { width: 125, depth: 210, height: 115 },
-    position: { x: -450, y: 0, z: 2660 },
-    color: '#0284c7',
-    visible: true,
-    notes:
-      'Compact 12V diaphragm fresh water pump mounted right beside the water tank on the kitchen side.',
-  },
-  {
-    id: 'water-heater',
-    name: 'FVSTR 10L Water Heater (12V/230V)',
-    category: 'utilities',
-    visualType: 'waterHeater',
-    dimensions: { width: 366, depth: 400, height: 300 },
-    position: { x: -360, y: 0, z: 2900 },
-    color: '#ef4444',
-    visible: true,
-    notes:
-      'FVSTR 10L Dual Power (12V DC / 230V AC) RV water heater with remote controller (Amazon B0FFXW63MQ, ~366 × 400 × 300 mm). Placed in the rear garage next to the 100L water tank and pump on the kitchen side.',
-    priceGbp: 249,
-    priceEstimate: true,
-    productUrl: 'https://www.amazon.co.uk/dp/B0FFXW63MQ',
-  },
-  {
-    id: 'roof-fan-front',
-    name: 'G&C Le Mans 12V Roof Fan (Front)',
-    category: 'utilities',
-    visualType: 'roofFan',
-    dimensions: { width: 312, depth: 385, height: 64 },
-    position: { x: 0, y: 1945, z: 780 },
-    color: '#1e293b',
-    visible: true,
-    notes:
-      'G&C Le Mans 12V roof fan on the 2nd structural rib from the bulkhead (z = 780 mm; ribs at 100 / 780 / 1460 / 2150 / 2750 / 3295 mm). 312 × 385 × 64 mm, cut-out 230–245 mm. Solar rack stands off ~74 mm so panels sit above this fan.',
-    priceGbp: 129.99,
-    productUrl:
-      'https://www.vanventilation.co.uk/products/low-profile-motorised-roof-ventilator-for-vans-black-with-grey-inner-valve',
-  },
-  {
-    id: 'roof-fan-rear',
-    name: 'G&C Le Mans 12V Roof Fan (Rear)',
-    category: 'utilities',
-    visualType: 'roofFan',
-    dimensions: { width: 312, depth: 385, height: 64 },
-    position: { x: 0, y: 1945, z: 2750 },
-    color: '#1e293b',
-    visible: true,
-    notes:
-      'Matching rear Le Mans on the 2nd structural rib from the rear doors (z = 2750 mm). Same 64 mm height; solar array runs continuously over both fans.',
-    priceGbp: 129.99,
-    productUrl:
-      'https://www.vanventilation.co.uk/products/low-profile-motorised-roof-ventilator-for-vans-black-with-grey-inner-valve',
-  },
-  {
-    id: 'overhead-cabinet',
-    name: 'Overhead Storage Cabinet',
-    category: 'storage',
-    visualType: 'overheadCabinet',
-    dimensions: { width: 280, depth: 1400, height: 340 },
-    position: { x: -589, y: 1540, z: 480 },
-    color: '#c8a878',
-    visible: true,
-    notes:
-      'Marine-ply upper locker cleared for the tapered upper wall, steel ribs, and 6 mm ply lining.',
-  },
-  {
-    id: 'dinette-bench',
-    name: 'Dinette Storage Bench',
-    category: 'seating',
-    visualType: 'bench',
-    dimensions: { width: 480, depth: 500, height: 450 },
-    position: { x: -600, y: 0, z: 40 },
-    color: '#64748b',
-    visible: true,
-    notes:
-      'Single-seat storage bench behind the front seat with under-seat storage.',
-  },
-  {
-    id: 'boxio-toilet',
-    name: 'BOXIO Urine Diverting Toilet',
-    category: 'bathroom',
-    visualType: 'boxioToilet',
-    dimensions: { width: 300, depth: 400, height: 280 },
-    position: { x: 0, y: 0, z: 1980 },
-    color: '#1c2128',
-    visible: true,
-    notes:
-      'BOXIO Urine Diverting Toilet Starter Set (400 × 300 × 280 mm Eurobox, 5 L urine canister + 5.7 L solids container, waterless & chemical-free). Tucked in the accessible center cubby under the front of the transverse bed.',
-    priceGbp: 189.99,
-    productUrl: 'https://boxio.uk/products/urine-diverting-toilet-starter-set',
-  },
-  {
-    id: 'grey-water-tank',
-    name: 'Under-Sink Grey Water Tank (25L)',
-    category: 'utilities',
-    visualType: 'greyWaterTank',
-    dimensions: { width: 260, depth: 340, height: 320 },
-    position: { x: -580, y: 15, z: 660 },
-    color: '#475569',
-    visible: true,
-    notes:
-      'Internal 25 L removable grey water tank tucked directly under the galley sink — 100% freeze-proof and completely avoids the eSprinter mid-chassis HV battery pack.',
-    priceGbp: 25,
-    priceEstimate: true,
-  },
-  {
-    id: 'aux-heater',
-    name: 'Autoterm Air 2D 2kW Space Heater',
-    category: 'utilities',
-    visualType: 'auxHeater',
-    dimensions: { width: 120, depth: 310, height: 145 },
-    position: { x: -580, y: 0, z: 130 },
-    color: '#b45309',
-    visible: true,
-    notes:
-      'Dedicated compact 2 kW auxiliary air heater preserving eSprinter HV driving range during cold nights, ducted toward both living and sleeping zones.',
-    priceGbp: 485,
-    priceEstimate: true,
-  },
-];
 
 export const LENGTHWISE_TWIN_COMPONENTS: CamperComponent[] = [
   {
@@ -1111,13 +920,6 @@ export function getFrontLoungePresetComponents(
 }
 
 export const LAYOUT_PRESETS: Record<LayoutPresetId, LayoutPreset> = {
-  transverse: {
-    id: 'transverse',
-    label: 'Transverse Bed',
-    shortLabel: 'Transverse',
-    description: '1,740 × 1,400 mm cross-van bed with larger front galley & bench',
-    components: [...TRANSVERSE_COMPONENTS, ...ROOF_SOLAR_AND_POWER_COMPONENTS],
-  },
   'lengthwise-twin': {
     id: 'lengthwise-twin',
     label: 'Lengthwise Twin Lounge',
@@ -1136,4 +938,4 @@ export const LAYOUT_PRESETS: Record<LayoutPresetId, LayoutPreset> = {
   },
 };
 
-export const STARTER_COMPONENTS = TRANSVERSE_COMPONENTS;
+export const STARTER_COMPONENTS = LENGTHWISE_TWIN_COMPONENTS;

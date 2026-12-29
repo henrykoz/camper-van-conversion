@@ -86,7 +86,6 @@ const TABS: { id: WorkbenchTab; label: string; icon: typeof LayoutGrid }[] = [
 ];
 
 const PRESET_ORDER: LayoutPresetId[] = [
-  'transverse',
   'lengthwise-twin',
   'front-lounge',
 ];
@@ -856,25 +855,23 @@ export function WorkbenchSidebar() {
                 </>
               )}
 
-              {layoutPreset !== 'transverse' && (
-                <SegmentedControl<'off' | 'open' | 'folded'>
-                  label="Hanging Bunk Bed"
-                  options={[
-                    { id: 'off', label: 'Off' },
-                    { id: 'open', label: 'Open' },
-                    { id: 'folded', label: 'Folded' },
-                  ]}
-                  value={bunkMode}
-                  onChange={(v) => {
-                    if (v === 'off') {
-                      setShowHangingBunk(false);
-                    } else {
-                      setShowHangingBunk(true);
-                      setHangingBunkFolded(v === 'folded');
-                    }
-                  }}
-                />
-              )}
+              <SegmentedControl<'off' | 'open' | 'folded'>
+                label="Hanging Bunk Bed"
+                options={[
+                  { id: 'off', label: 'Off' },
+                  { id: 'open', label: 'Open' },
+                  { id: 'folded', label: 'Folded' },
+                ]}
+                value={bunkMode}
+                onChange={(v) => {
+                  if (v === 'off') {
+                    setShowHangingBunk(false);
+                  } else {
+                    setShowHangingBunk(true);
+                    setHangingBunkFolded(v === 'folded');
+                  }
+                }}
+              />
             </CollapsibleSection>
 
             <CollapsibleSection title="3-Adult Living & Zones" defaultOpen>
@@ -901,22 +898,11 @@ export function WorkbenchSidebar() {
                 />
               )}
               <SegmentedControl
-                label={
-                  layoutPreset === 'transverse'
-                    ? 'Galley Prep Leaf'
-                    : 'Pull-Out Prep Board'
-                }
-                options={
-                  layoutPreset === 'transverse'
-                    ? [
-                        { id: 'folded', label: 'Folded' },
-                        { id: 'open', label: 'Open' },
-                      ]
-                    : [
-                        { id: 'folded', label: 'Stowed' },
-                        { id: 'open', label: 'Slide Out' },
-                      ]
-                }
+                label="Pull-Out Prep Board"
+                options={[
+                  { id: 'folded', label: 'Stowed' },
+                  { id: 'open', label: 'Slide Out' },
+                ]}
                 value={galleyExtensionOpen ? 'open' : 'folded'}
                 onChange={(v) => setGalleyExtensionOpen(v === 'open')}
                 accent="amber"
@@ -1236,19 +1222,17 @@ export function WorkbenchSidebar() {
                 onChange={setLTrackFinish}
                 columns={2}
               />
-              {layoutPreset !== 'transverse' && (
-                <SwatchGrid<BunkFrameFinish>
-                  label="Bunk Frame"
-                  options={(['black', 'aluminium', 'lime', 'ply'] as BunkFrameFinish[]).map((f) => ({
-                    id: f,
-                    label: BUNK_FRAME_META[f].label,
-                    color: BUNK_FRAME_META[f].color,
-                  }))}
-                  value={bunkFrameFinish}
-                  onChange={setBunkFrameFinish}
-                  columns={2}
-                />
-              )}
+              <SwatchGrid<BunkFrameFinish>
+                label="Bunk Frame"
+                options={(['black', 'aluminium', 'lime', 'ply'] as BunkFrameFinish[]).map((f) => ({
+                  id: f,
+                  label: BUNK_FRAME_META[f].label,
+                  color: BUNK_FRAME_META[f].color,
+                }))}
+                value={bunkFrameFinish}
+                onChange={setBunkFrameFinish}
+                columns={2}
+              />
             </CollapsibleSection>
 
             <CollapsibleSection

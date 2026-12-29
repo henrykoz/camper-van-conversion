@@ -198,69 +198,6 @@ export function ThreeAdultFeatures({
           );
         }
 
-        if (galley && layoutPreset === 'transverse') {
-          const gw = mm(galley.dimensions.width);
-          const gh = mm(galley.dimensions.height);
-          const gx = mm(galley.position.x);
-          const frontZ = mm(galley.position.z);
-          const leafReach = 0.32;
-          const leafW = Math.max(0.32, gw - 0.04);
-          const leafT = 0.028;
-
-          return (
-            <group name="galley-flip-extension-end" position={[gx, gh - leafT / 2, frontZ]}>
-              <mesh rotation={[0, 0, Math.PI / 2]}>
-                <cylinderGeometry args={[0.008, 0.008, leafW, 10]} />
-                <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.25} />
-              </mesh>
-              {galleyExtensionOpen ? (
-                <>
-                  <RoundedBox
-                    position={[0, 0, -(leafReach / 2 + 0.004)]}
-                    args={[leafW, leafT, leafReach]}
-                    radius={0.006}
-                    smoothness={3}
-                    castShadow
-                    receiveShadow
-                  >
-                    <meshStandardMaterial
-                      map={worktopMeta.textured ? plyTexture : undefined}
-                      color={worktopMeta.color}
-                      roughness={worktopMeta.roughness}
-                    />
-                  </RoundedBox>
-                  {[-leafW * 0.32, leafW * 0.32].map((dx) => (
-                    <mesh
-                      key={`end-brkt-${dx}`}
-                      position={[dx, -0.09, -0.12]}
-                      rotation={[0.65, 0, 0]}
-                      castShadow
-                    >
-                      <boxGeometry args={[0.018, 0.22, 0.014]} />
-                      <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.3} />
-                    </mesh>
-                  ))}
-                </>
-              ) : (
-                <RoundedBox
-                  position={[0, -leafReach / 2 - 0.01, -(leafT / 2 + 0.006)]}
-                  args={[leafW, leafReach, leafT]}
-                  radius={0.006}
-                  smoothness={3}
-                  castShadow
-                  receiveShadow
-                >
-                  <meshStandardMaterial
-                    map={worktopMeta.textured ? plyTexture : undefined}
-                    color={worktopMeta.color}
-                    roughness={worktopMeta.roughness}
-                  />
-                </RoundedBox>
-              )}
-            </group>
-          );
-        }
-
         return null;
       })()}
 

@@ -207,26 +207,13 @@ export function InspectorPanel() {
           />
         )}
 
-        {(selected.visualType === 'galley' ||
-          (selected.visualType === 'fridgeUnit' &&
-            layoutPreset === 'transverse')) && (
+        {selected.visualType === 'galley' && (
           <SegmentedControl
-            label={
-              layoutPreset === 'transverse'
-                ? 'Galley Prep Extension'
-                : 'Pull-Out Prep Board'
-            }
-            options={
-              layoutPreset === 'transverse'
-                ? [
-                    { id: 'folded', label: 'Folded' },
-                    { id: 'open', label: 'Open' },
-                  ]
-                : [
-                    { id: 'folded', label: 'Stowed' },
-                    { id: 'open', label: 'Slide Out' },
-                  ]
-            }
+            label="Pull-Out Prep Board"
+            options={[
+              { id: 'folded', label: 'Stowed' },
+              { id: 'open', label: 'Slide Out' },
+            ]}
             value={galleyExtensionOpen ? 'open' : 'folded'}
             onChange={(v) => setGalleyExtensionOpen(v === 'open')}
             accent="amber"

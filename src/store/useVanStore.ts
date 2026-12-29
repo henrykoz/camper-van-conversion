@@ -685,7 +685,7 @@ export const useVanStore = create<VanState>()(
     }),
     {
       name: 'esprinter-camper-visualizer-settings',
-      version: 11,
+      version: 12,
       migrate: (persistedState, version) => {
         const state = (persistedState ?? {}) as Partial<PersistedVanState>;
         if (version < 2 && state.componentOverrides) {
@@ -695,6 +695,10 @@ export const useVanStore = create<VanState>()(
           state.componentOverrides = next;
         }
         if (version < 8 && state.layoutPreset === 'front-lounge') {
+          delete state.componentOverrides;
+        }
+        if (version < 12 && (state.layoutPreset as string) === 'transverse') {
+          state.layoutPreset = 'lengthwise-twin';
           delete state.componentOverrides;
         }
         if (version < 11 && state.componentOverrides) {

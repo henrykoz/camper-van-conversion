@@ -173,7 +173,7 @@ export function HangingBunk({ floorY }: { floorY: number }) {
     );
   });
 
-  if (layoutPreset === 'transverse' || !showHangingBunk) return null;
+  if (!showHangingBunk) return null;
 
   const localFrameCenterX = -sideSign * (bunkW / 2 + 0.008);
   const aisleEdgeX = wallFaceX - sideSign * (bunkW - 0.02);

@@ -119,14 +119,14 @@ export function getEstimatedSpecs(
       return isAlu
         ? {
             thickness: '3030 alu frame · 6 mm ply · 130 mm foam',
-            weightKg: '~43 kg (incl. table & infill)',
-            weightKgNum: 43,
-            materialNote: '3030 T-slot aluminium L-sofa frame + corner gussets + 6 mm ply (−19 kg vs ply)',
+            weightKg: '~58 kg (incl. table & infill)',
+            weightKgNum: 58,
+            materialNote: '3030 T-slot aluminium L-sofa frame + corner gussets + 6 mm ply (−20 kg vs ply)',
           }
         : {
             thickness: '18 mm ply base · 130 mm foam',
-            weightKg: '~62 kg (incl. table & infill)',
-            weightKgNum: 62,
+            weightKg: '~78 kg (incl. table & infill)',
+            weightKgNum: 78,
             materialNote: 'Convertible L-sofa with high-density foam & ply storage',
           };
     case 'infill':
@@ -180,10 +180,10 @@ export function getEstimatedSpecs(
       };
     case 'electrical':
       return {
-        thickness: '15 mm ply enclosure',
-        weightKg: '~36 kg (est. w/ LiFePO4 bank)',
-        weightKgNum: 36,
-        materialNote: 'Battery bank, MPPT solar controller & inverter bay',
+        thickness: '12 mm ply enclosure (empty)',
+        weightKg: '~5 kg (battery & inverter listed separately)',
+        weightKgNum: 5,
+        materialNote: 'Dry enclosure housing the separately listed Fogstar 300Ah battery & Victron inverter',
       };
     case 'boxioToilet':
       return {

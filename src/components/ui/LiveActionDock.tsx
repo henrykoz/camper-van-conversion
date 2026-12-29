@@ -88,7 +88,7 @@ export function LiveActionDock() {
   const hasToiletToggle = layoutPreset === 'lengthwise-twin';
   const hasTableLeafToggle = layoutPreset === 'lengthwise-twin' && !bedExpanded;
   const hasShowerToggle = layoutPreset !== 'front-lounge';
-  const hasBunkToggle = layoutPreset !== 'transverse' && showHangingBunk;
+  const hasBunkToggle = showHangingBunk;
   const anyLightOn = lightsCeiling || lightsCabinets || lightsSofas;
   const activePoseLabel =
     PEOPLE_POSE_OPTIONS.find((p) => p.id === peoplePose)?.label ?? 'Off';
@@ -272,13 +272,9 @@ export function LiveActionDock() {
               ? 'bg-amber-400/20 text-amber-200 ring-1 ring-amber-400/40'
               : 'text-slate-300 hover:bg-slate-800 hover:text-white'
           }`}
-          title={
-            layoutPreset === 'transverse'
-              ? 'Flip up kitchen galley prep worktop extension'
-              : 'Slide out under-hob telescopic prep board'
-          }
+          title="Slide out under-hob telescopic prep board"
         >
-          <span>{layoutPreset === 'transverse' ? 'Prep Leaf' : 'Prep Board'}</span>
+          <span>Prep Board</span>
         </button>
 
         <button
