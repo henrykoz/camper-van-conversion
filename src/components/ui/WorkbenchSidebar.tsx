@@ -19,12 +19,21 @@ import {
   CamperComponent,
   CATEGORY_LABELS,
   ComponentCategory,
+  FRONT_LOUNGE_VARIANTS,
+  FrontLoungeAisleMode,
+  FrontLoungeKitchenStyle,
+  FrontLoungeRearZone,
+  FrontLoungeSofaArm,
+  FrontLoungeTableStyle,
+  FrontLoungeVariantId,
+  getFrontLoungeMetrics,
   LAYOUT_PRESETS,
   LayoutPresetId,
+  matchFrontLoungeVariant,
 } from '../../data/starterComponents';
 import { formatGbp, getEstimatedSpecs } from '../../data/componentSpecs';
 import { calculatePayload } from '../../data/payloadCalculator';
-import { ESPRINTER_L2H2_SPECS, FloorVariant, mm } from '../../data/vanSpecs';
+import { ESPRINTER_L2H2_SPECS, mm } from '../../data/vanSpecs';
 import {
   CabSeat,
   CabSeparation,
@@ -54,6 +63,12 @@ import {
 } from '../scene/CargoFloor';
 import { LTRACK_FINISH_META, LTrackFinish } from '../scene/LTrackSystem';
 import { BUNK_FRAME_META, BunkFrameFinish } from '../scene/HangingBunk';
+import {
+  AluFrameFinish,
+  AluFrameReveal,
+  ConstructionMode,
+  estimateAluFrameBom,
+} from '../scene/AluProfileFrame';
 import { computeRoofLayout, SolarLayoutId } from '../scene/RoofEquipment';
 import {
   CollapsibleSection,
@@ -165,12 +180,12 @@ export function WorkbenchSidebar() {
     workbenchCollapsed: collapsed,
     setWorkbenchCollapsed: setCollapsed,
     resetAllSettings,
-    driveSide,
-    setDriveSide,
     floorVariant,
-    setFloorVariant,
     layoutPreset,
     setLayoutPreset,
+    frontLoungeConfig,
+    setFrontLoungeConfig,
+    applyFrontLoungeVariant,
     cabSeparation,
     setCabSeparation,
     cabDividerMode,
@@ -195,6 +210,10 @@ export function WorkbenchSidebar() {
     setGalleyExtensionOpen,
     sinkCoverOn,
     setSinkCoverOn,
+    kitchenDoorsOpen,
+    setKitchenDoorsOpen,
+    fridgeDoorOpen,
+    setFridgeDoorOpen,
     rearShowerOpen,
     setRearShowerOpen,
     payloadWetWater,
@@ -202,7 +221,6 @@ export function WorkbenchSidebar() {
     payloadAdults,
     setPayloadAdults,
     payloadLimitKg,
-    setPayloadLimitKg,
     bunkFrameFinish,
     setBunkFrameFinish,
     rearFacing,
@@ -216,6 +234,8 @@ export function WorkbenchSidebar() {
     setSofaBoxesMode,
     solarRackMode,
     setSolarRackMode,
+    windDeflectorsMode,
+    setWindDeflectorsMode,
     solarPanelsMode,
     setSolarPanelsMode,
     solarLayoutId,
@@ -233,6 +253,12 @@ export function WorkbenchSidebar() {
     setShowCeilingLining,
     showInsulation,
     setShowInsulation,
+    constructionMode,
+    setConstructionMode,
+    aluFrameFinish,
+    setAluFrameFinish,
+    aluFrameReveal,
+    setAluFrameReveal,
     showLTrack,
     setShowLTrack,
     lTrackFinish,
@@ -299,7 +325,7 @@ export function WorkbenchSidebar() {
         cost += c.priceGbp;
         if (c.priceEstimate) hasEst = true;
       }
-      weight += getEstimatedSpecs(c).weightKgNum;
+      weight += getEstimatedSpecs(c, constructionMode).weightKgNum;
     }
 
     const cats = CATEGORY_ORDER.map((cat) => {
@@ -361,7 +387,12 @@ export function WorkbenchSidebar() {
       totalWeightKg: Math.round(weight),
       groupedCategories: cats,
     };
-  }, [components, itemModes, selectedComponentId]);
+  }, [components, itemModes, selectedComponentId, constructionMode]);
+
+  const aluBom = useMemo(
+    () => estimateAluFrameBom(components, layoutPreset),
+    [components, layoutPreset],
+  );
 
   const payload = useMemo(
     () =>
@@ -381,6 +412,7 @@ export function WorkbenchSidebar() {
         adults: payloadAdults,
         wetWater: payloadWetWater,
         payloadLimitKg,
+        constructionMode,
       }),
     [
       components,
@@ -398,6 +430,7 @@ export function WorkbenchSidebar() {
       payloadAdults,
       payloadWetWater,
       payloadLimitKg,
+      constructionMode,
     ],
   );
 
@@ -491,26 +524,111 @@ export function WorkbenchSidebar() {
             <CollapsibleSection
               title="Base Vehicle"
               icon={<Truck className="h-3 w-3" />}
+              badge="UK · Gen1"
               defaultOpen
             >
-              <SegmentedControl
-                label="Drive Side"
+              <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-slate-950/70 p-2 text-[10px] ring-1 ring-slate-800/90">
+                <div>
+                  <div className="text-slate-400">Spec</div>
+                  <div className="font-semibold text-slate-200">UK (RHD) · FWD</div>
+                </div>
+                <div>
+                  <div className="text-slate-400">Battery</div>
+                  <div className="font-semibold text-sky-300">55 kWh (47 net)</div>
+                </div>
+                <div>
+                  <div className="text-slate-400">GVW / MIRO</div>
+                  <div className="font-mono text-slate-200">3,500 / 2,769 kg</div>
+                </div>
+                <div>
+                  <div className="text-slate-400">Payload</div>
+                  <div className="font-mono font-semibold text-amber-300">
+                    {payloadLimitKg} kg
+                  </div>
+                </div>
+              </div>
+              <p className="text-[9px] leading-snug text-slate-400">
+                eSprinter L2H2 FWD (85 kW / 295 Nm · 2,009 mm bare height · no towing rating).
+              </p>
+            </CollapsibleSection>
+
+            <CollapsibleSection
+              title="Furniture Construction"
+              badge={constructionMode === 'alu' ? `−${payload.weightSavedKg} kg` : 'Ply'}
+              defaultOpen
+            >
+              <SegmentedControl<ConstructionMode>
+                label="Carcass System"
                 options={[
-                  { id: 'RHD', label: 'UK (RHD)', title: 'Sliding door on left (nearside)' },
-                  { id: 'LHD', label: 'EU/US (LHD)', title: 'Sliding door on right' },
+                  {
+                    id: 'alu',
+                    label: 'Alu 3030/2020',
+                    title: 'Lightweight 3030/2020 T-slot aluminium extrusions + 90° brackets + 6 mm poplar ply skin',
+                  },
+                  {
+                    id: 'ply',
+                    label: 'Poplar Ply',
+                    title: 'Traditional 15–18 mm lightweight poplar plywood carcasses',
+                  },
                 ]}
-                value={driveSide}
-                onChange={setDriveSide}
+                value={constructionMode}
+                onChange={setConstructionMode}
               />
-              <SegmentedControl<FloorVariant>
-                label="Roof / Floor Spec"
-                options={[
-                  { id: 'FWD_LOW', label: 'FWD · 2,009 mm', title: 'Low floor (2,009 mm bare height)' },
-                  { id: 'RWD_HIGH', label: 'RWD · 1,918 mm', title: 'High floor (1,918 mm bare height)' },
-                ]}
-                value={floorVariant}
-                onChange={setFloorVariant}
-              />
+              {constructionMode === 'alu' && (
+                <>
+                  <SegmentedControl<AluFrameReveal>
+                    label="Frame View"
+                    options={[
+                      { id: 'skinned', label: 'Skinned (6mm Ply)' },
+                      { id: 'skeleton', label: 'Skeleton Only' },
+                    ]}
+                    value={aluFrameReveal}
+                    onChange={setAluFrameReveal}
+                    accent="amber"
+                  />
+                  <SegmentedControl<AluFrameFinish>
+                    label="Extrusion Finish"
+                    options={[
+                      { id: 'silver', label: 'Anodized Silver' },
+                      { id: 'black', label: 'Anodized Black' },
+                    ]}
+                    value={aluFrameFinish}
+                    onChange={setAluFrameFinish}
+                  />
+                  <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-slate-950/70 p-2 text-[10px] ring-1 ring-slate-800/90">
+                    <div>
+                      <div className="text-slate-400">3030 Profile</div>
+                      <div className="font-mono font-semibold text-sky-300">
+                        {aluBom.meters3030} m
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-slate-400">2020 Profile</div>
+                      <div className="font-mono font-semibold text-sky-300">
+                        {aluBom.meters2020} m
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-slate-400">Brackets / Braces</div>
+                      <div className="font-mono font-semibold text-slate-200">
+                        {aluBom.bracketsCount} / {aluBom.bracesCount}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-slate-400">Saved vs Ply</div>
+                      <div className="font-mono font-semibold text-emerald-300">
+                        −{payload.weightSavedKg} kg
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] text-slate-400">
+                    <span>Frame + hardware: ~{aluBom.frameKg} kg</span>
+                    <span className="font-mono text-emerald-300">
+                      ~£{aluBom.estimatedCostGbp.toLocaleString()}
+                    </span>
+                  </div>
+                </>
+              )}
             </CollapsibleSection>
 
             <CollapsibleSection title="Floorplan Preset" defaultOpen>
@@ -526,6 +644,155 @@ export function WorkbenchSidebar() {
                 {LAYOUT_PRESETS[layoutPreset].description}
               </p>
             </CollapsibleSection>
+
+            {layoutPreset === 'front-lounge' && (() => {
+              const activeVariant = matchFrontLoungeVariant(frontLoungeConfig);
+              const metrics = getFrontLoungeMetrics(frontLoungeConfig);
+              const variantIds: FrontLoungeVariantId[] = [
+                'current',
+                'optionA',
+                'optionB',
+                'optionC',
+              ];
+              return (
+                <CollapsibleSection
+                  title="Front L-Lounge Configurator"
+                  badge={activeVariant ? FRONT_LOUNGE_VARIANTS[activeVariant].shortLabel : 'Custom'}
+                  defaultOpen
+                >
+                  {/* 4 one-click starting presets */}
+                  <div className="space-y-1">
+                    <div className="text-[10px] font-medium text-slate-400">
+                      Quick Presets
+                    </div>
+                    <div className="grid grid-cols-2 gap-1">
+                      {variantIds.map((vid) => {
+                        const meta = FRONT_LOUNGE_VARIANTS[vid];
+                        const isActive = activeVariant === vid;
+                        return (
+                          <button
+                            key={vid}
+                            type="button"
+                            onClick={() => applyFrontLoungeVariant(vid)}
+                            title={meta.summary}
+                            className={`rounded-md px-2 py-1.5 text-left text-[10px] font-medium transition-colors ${
+                              isActive
+                                ? 'bg-sky-500/20 text-sky-200 ring-1 ring-sky-500/45'
+                                : 'bg-slate-950/60 text-slate-300 ring-1 ring-slate-800 hover:bg-slate-800/70'
+                            }`}
+                          >
+                            {meta.shortLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {activeVariant && (
+                      <p className="text-[10px] leading-snug text-slate-400">
+                        {FRONT_LOUNGE_VARIANTS[activeVariant].summary}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Mix-and-match toggles */}
+                  <div className="space-y-1.5 border-t border-slate-800/80 pt-2">
+                    <SegmentedControl<FrontLoungeKitchenStyle>
+                      label="Kitchen Layout (1,350 mm · 3 Units)"
+                      options={[
+                        { id: 'rear-galley-front', label: 'Galley + Fridge' },
+                        { id: 'rear-fridge-front', label: 'Fridge + Galley' },
+                        { id: 'compact-tower', label: 'Drawers + Galley' },
+                      ]}
+                      value={frontLoungeConfig.kitchenStyle}
+                      onChange={(kitchenStyle) => setFrontLoungeConfig({ kitchenStyle })}
+                    />
+
+                    <SegmentedControl<FrontLoungeRearZone>
+                      label="Solid-Wall Rear Zone"
+                      options={[
+                        { id: 'wardrobe-wetroom', label: 'Wardrobe → Wet' },
+                        { id: 'wetroom-mid', label: 'Mid Wet Room' },
+                      ]}
+                      value={frontLoungeConfig.rearZone}
+                      onChange={(rearZone) => setFrontLoungeConfig({ rearZone })}
+                    />
+
+                    <SegmentedControl<FrontLoungeSofaArm>
+                      label="L-Sofa Short Arm"
+                      options={[
+                        { id: 'full', label: 'Full-Width' },
+                        { id: 'trimmed', label: 'Open Door' },
+                      ]}
+                      value={frontLoungeConfig.sofaArm}
+                      onChange={(sofaArm) => setFrontLoungeConfig({ sofaArm })}
+                    />
+
+                    <SegmentedControl<FrontLoungeTableStyle>
+                      label="Lounge Table"
+                      options={[
+                        { id: 'pedestal', label: 'Pedestal' },
+                        { id: 'lagun', label: 'Lagun Swivel' },
+                      ]}
+                      value={frontLoungeConfig.tableStyle}
+                      onChange={(tableStyle) => setFrontLoungeConfig({ tableStyle })}
+                    />
+
+                    <SegmentedControl<FrontLoungeAisleMode>
+                      label="Rear Aisle Width"
+                      options={[
+                        { id: 'standard', label: 'Std (446 mm)' },
+                        { id: 'widened', label: 'Wide (546 mm)' },
+                      ]}
+                      value={frontLoungeConfig.aisleMode}
+                      onChange={(aisleMode) => setFrontLoungeConfig({ aisleMode })}
+                    />
+                  </div>
+
+                  {/* Live clearance readout */}
+                  <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-slate-950/70 p-2 text-[10px] ring-1 ring-slate-800/90">
+                    <div>
+                      <div className="text-slate-400">Clear Doorway</div>
+                      <div
+                        className={`font-semibold tabular-nums ${
+                          metrics.clearDoorwayMm >= 1200 ? 'text-emerald-300' : 'text-amber-300'
+                        }`}
+                      >
+                        {metrics.clearDoorwayMm.toLocaleString()} mm
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-slate-400">Open Past Door</div>
+                      <div
+                        className={`font-semibold tabular-nums ${
+                          metrics.openPastDoorMm >= 500 ? 'text-emerald-300' : 'text-amber-300'
+                        }`}
+                      >
+                        {metrics.openPastDoorMm.toLocaleString()} mm
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-slate-400">Rear Aisle</div>
+                      <div
+                        className={`font-semibold tabular-nums ${
+                          metrics.rearAisleMm >= 520 ? 'text-emerald-300' : 'text-amber-300'
+                        }`}
+                      >
+                        {metrics.rearAisleMm} mm
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-slate-400">Double Bed</div>
+                      <div
+                        className={`font-semibold ${
+                          metrics.openPastDoorMm > 0 ? 'text-emerald-300' : 'text-amber-300'
+                        }`}
+                      >
+                        {metrics.openPastDoorMm > 0 ? 'Full Rect.' : 'Notched'}
+                      </div>
+                    </div>
+                  </div>
+                </CollapsibleSection>
+              );
+            })()}
 
             <CollapsibleSection title="Partitions & Sleeping" defaultOpen>
               <SegmentedControl<CabSeparation>
@@ -664,6 +931,25 @@ export function WorkbenchSidebar() {
                 onChange={(v) => setSinkCoverOn(v === 'on')}
                 accent="amber"
               />
+              <SegmentedControl
+                label="Kitchen Cabinet Doors"
+                options={[
+                  { id: 'closed', label: 'Closed' },
+                  { id: 'open', label: 'Open' },
+                ]}
+                value={kitchenDoorsOpen ? 'open' : 'closed'}
+                onChange={(v) => setKitchenDoorsOpen(v === 'open')}
+                accent="amber"
+              />
+              <SegmentedControl
+                label="Fridge Door"
+                options={[
+                  { id: 'closed', label: 'Closed' },
+                  { id: 'open', label: 'Open' },
+                ]}
+                value={fridgeDoorOpen ? 'open' : 'closed'}
+                onChange={(v) => setFridgeDoorOpen(v === 'open')}
+              />
               {layoutPreset !== 'front-lounge' && (
                 <SegmentedControl
                   label="Rear Outdoor Shower"
@@ -741,9 +1027,14 @@ export function WorkbenchSidebar() {
                   onChange={setSofaBoxesMode}
                 />
                 <TriStateRow
-                  label="Solar Rack"
+                  label="Alu Roof Rack"
                   value={solarRackMode}
                   onChange={setSolarRackMode}
+                />
+                <TriStateRow
+                  label="Wind Deflectors"
+                  value={windDeflectorsMode}
+                  onChange={setWindDeflectorsMode}
                 />
                 <TriStateRow
                   label="Solar Panels"
@@ -1074,16 +1365,9 @@ export function WorkbenchSidebar() {
                   onChange={(v) => setPayloadWetWater(v === 'wet')}
                 />
               </div>
-              <SegmentedControl<'1100' | '950' | '750'>
-                label="Battery Payload Limit"
-                options={[
-                  { id: '1100', label: '56 kWh', title: 'Approx. 1,100 kg payload' },
-                  { id: '950', label: '81 kWh', title: 'Approx. 950 kg payload' },
-                  { id: '750', label: '113 kWh', title: 'Approx. 750 kg payload' },
-                ]}
-                value={String(payloadLimitKg) as '1100' | '950' | '750'}
-                onChange={(v) => setPayloadLimitKg(Number(v) as 750 | 950 | 1100)}
-              />
+              <div className="rounded-md bg-slate-950/60 px-2 py-1 text-[9px] text-slate-400 ring-1 ring-slate-800/80">
+                Gen1 55 kWh FWD (UK 3,500 kg GVW · 731 kg nominal payload; 75 kg driver included in 2,769 kg MIRO).
+              </div>
 
               {/* Total Payload Progress Bar */}
               <div className="space-y-1">
@@ -1119,8 +1403,8 @@ export function WorkbenchSidebar() {
                   <span>Water</span>
                   <span className="text-sky-300">{payload.waterKg} kg</span>
                 </div>
-                <div className="flex justify-between">
-                  <span>Adults+Gear</span>
+                <div className="flex justify-between" title="Additional passengers beyond 75 kg driver in MIRO + 25 kg gear per adult">
+                  <span>Pass.+Gear</span>
                   <span className="text-slate-200">
                     {payload.passengersKg + payload.gearKg} kg
                   </span>

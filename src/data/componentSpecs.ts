@@ -1,4 +1,5 @@
 import { CamperComponent } from './starterComponents';
+import type { ConstructionMode } from '../components/scene/AluProfileFrame';
 
 export interface EstimatedComponentSpecs {
   thickness: string;
@@ -8,9 +9,13 @@ export interface EstimatedComponentSpecs {
 }
 
 /** Returns estimated thickness, formatted weight string, numeric dry weight (kg), and material note. */
-export function getEstimatedSpecs(item: CamperComponent): EstimatedComponentSpecs {
+export function getEstimatedSpecs(
+  item: CamperComponent,
+  constructionMode: ConstructionMode = 'alu',
+): EstimatedComponentSpecs {
   const { width, depth, height } = item.dimensions;
   const volLiters = (width * depth * height) / 1_000_000;
+  const isAlu = constructionMode === 'alu';
 
   switch (item.visualType) {
     case 'table': {
@@ -24,21 +29,36 @@ export function getEstimatedSpecs(item: CamperComponent): EstimatedComponentSpec
     }
     case 'galley':
     case 'storagePod': {
-      const w = Math.round(volLiters * 0.065 + 10);
-      return {
-        thickness: '40 mm worktop · 18 mm carcass',
-        weightKg: `~${w} kg`,
-        weightKgNum: w,
-        materialNote: 'Marine-ply / slate carcass with hardwood or laminate top',
-      };
+      const plyW = Math.round(volLiters * 0.065 + 10);
+      const w = isAlu ? Math.max(8, Math.round(plyW * 0.66)) : plyW;
+      return isAlu
+        ? {
+            thickness: '3030 alu frame · 6 mm ply · 28 mm top',
+            weightKg: `~${w} kg (−${plyW - w} kg vs ply)`,
+            weightKgNum: w,
+            materialNote: '3030 T-slot aluminium frame + 90° gussets + 6 mm poplar ply skin',
+          }
+        : {
+            thickness: '40 mm worktop · 18 mm carcass',
+            weightKg: `~${w} kg`,
+            weightKgNum: w,
+            materialNote: 'Marine-ply / slate carcass with hardwood or laminate top',
+          };
     }
     case 'fridgeUnit':
-      return {
-        thickness: '40 mm worktop · 18 mm housing',
-        weightKg: '~28.5 kg (incl. 16.5 kg fridge)',
-        weightKgNum: 28.5,
-        materialNote: 'LIKEEM 59L compressor fridge built into 880 mm cabinet',
-      };
+      return isAlu
+        ? {
+            thickness: '3030 alu frame · 6 mm ply · 28 mm top',
+            weightKg: '~23.0 kg (incl. 16.5 kg fridge)',
+            weightKgNum: 23.0,
+            materialNote: 'LIKEEM 59L fridge in 3030 T-slot aluminium housing (−5.5 kg vs ply)',
+          }
+        : {
+            thickness: '40 mm worktop · 18 mm housing',
+            weightKg: '~28.5 kg (incl. 16.5 kg fridge)',
+            weightKgNum: 28.5,
+            materialNote: 'LIKEEM 59L compressor fridge built into 880 mm cabinet',
+          };
     case 'fridge':
       return {
         thickness: 'Insulated cabinet walls (~40 mm)',
@@ -48,57 +68,101 @@ export function getEstimatedSpecs(item: CamperComponent): EstimatedComponentSpec
       };
     case 'overheadCabinet':
     case 'bungeeRack': {
-      const w = Number((volLiters * 0.06 + 3.5).toFixed(1));
-      return {
-        thickness: '18 mm marine ply',
-        weightKg: `~${w.toFixed(1)} kg`,
-        weightKgNum: w,
-        materialNote: 'Tapered upper locker contoured to eSprinter H2 wall',
-      };
+      const plyW = Number((volLiters * 0.06 + 3.5).toFixed(1));
+      const w = isAlu ? Number((plyW * 0.68).toFixed(1)) : plyW;
+      return isAlu
+        ? {
+            thickness: '2020 alu frame · 6 mm ply',
+            weightKg: `~${w.toFixed(1)} kg`,
+            weightKgNum: w,
+            materialNote: '2020 T-slot aluminium skeleton + 6 mm lightweight ply panels',
+          }
+        : {
+            thickness: '18 mm marine ply',
+            weightKg: `~${w.toFixed(1)} kg`,
+            weightKgNum: w,
+            materialNote: 'Tapered upper locker contoured to eSprinter H2 wall',
+          };
     }
     case 'wardrobe':
-      return {
-        thickness: '15 mm lightweight ply',
-        weightKg: '~26 kg',
-        weightKgNum: 26,
-        materialNote: 'Floor-to-ceiling contoured wardrobe with hanging rail & utility plinth',
-      };
+      return isAlu
+        ? {
+            thickness: '3030 alu frame · 6 mm ply · bungee cords',
+            weightKg: '~15 kg (−9 kg vs ply)',
+            weightKgNum: 15,
+            materialNote: '3030 T-slot aluminium tower with contoured shelves & retaining bungee cords',
+          }
+        : {
+            thickness: '15 mm lightweight ply · bungee cords',
+            weightKg: '~24 kg',
+            weightKgNum: 24,
+            materialNote: 'Floor-to-ceiling contoured open shelves with bungee cords & utility plinth',
+          };
     case 'bench': {
-      const w = Math.round(volLiters * 0.048 + 6);
-      return {
-        thickness: '15 mm ply base · 120 mm foam',
-        weightKg: `~${w} kg`,
-        weightKgNum: w,
-        materialNote: '15 mm lightweight poplar ply base · 120 mm foam',
-      };
+      const plyW = Math.round(volLiters * 0.048 + 6);
+      const w = isAlu ? Math.max(8, Math.round(plyW * 0.65)) : plyW;
+      return isAlu
+        ? {
+            thickness: '3030 alu frame · 6 mm ply · 120 mm foam',
+            weightKg: `~${w} kg (−${plyW - w} kg vs ply)`,
+            weightKgNum: w,
+            materialNote: '3030 T-slot aluminium bench base + brackets + 6 mm poplar ply & foam',
+          }
+        : {
+            thickness: '15 mm ply base · 120 mm foam',
+            weightKg: `~${w} kg`,
+            weightKgNum: w,
+            materialNote: '15 mm lightweight poplar ply base · 120 mm foam',
+          };
     }
     case 'lounge':
-      return {
-        thickness: '18 mm ply base · 130 mm foam',
-        weightKg: '~62 kg (incl. table & infill)',
-        weightKgNum: 62,
-        materialNote: 'Convertible L-sofa with high-density foam & ply storage',
-      };
+      return isAlu
+        ? {
+            thickness: '3030 alu frame · 6 mm ply · 130 mm foam',
+            weightKg: '~43 kg (incl. table & infill)',
+            weightKgNum: 43,
+            materialNote: '3030 T-slot aluminium L-sofa frame + corner gussets + 6 mm ply (−19 kg vs ply)',
+          }
+        : {
+            thickness: '18 mm ply base · 130 mm foam',
+            weightKg: '~62 kg (incl. table & infill)',
+            weightKgNum: 62,
+            materialNote: 'Convertible L-sofa with high-density foam & ply storage',
+          };
     case 'infill':
-      return {
-        thickness: '120 mm mattress · 18 mm slats',
-        weightKg: '~11 kg',
-        weightKgNum: 11,
-        materialNote: 'Removable wall armrest laid flat over slatted frame',
-      };
+      return isAlu
+        ? {
+            thickness: '120 mm mattress · 2020 alu slats',
+            weightKg: '~7.5 kg',
+            weightKgNum: 7.5,
+            materialNote: 'Removable armrest over lightweight 2020 aluminium slatted bridge',
+          }
+        : {
+            thickness: '120 mm mattress · 18 mm slats',
+            weightKg: '~11 kg',
+            weightKgNum: 11,
+            materialNote: 'Removable wall armrest laid flat over slatted frame',
+          };
     case 'bed':
-      return {
-        thickness: '18 mm ply deck · 120 mm mattress',
-        weightKg: '~38 kg',
-        weightKgNum: 38,
-        materialNote: 'Elevated transverse platform + foam mattress',
-      };
+      return isAlu
+        ? {
+            thickness: '3030 alu frame · 6 mm deck · 120 mm foam',
+            weightKg: '~27 kg (−11 kg vs ply)',
+            weightKgNum: 27,
+            materialNote: '3030 T-slot aluminium platform + lightweight deck & mattress',
+          }
+        : {
+            thickness: '18 mm ply deck · 120 mm mattress',
+            weightKg: '~38 kg',
+            weightKgNum: 38,
+            materialNote: 'Elevated transverse platform + foam mattress',
+          };
     case 'waterTank':
       return {
-        thickness: '6 mm MDPE tank wall',
-        weightKg: '~8 kg empty · ~104 kg full',
-        weightKgNum: 8,
-        materialNote: 'Food-grade baffled fresh water tank',
+        thickness: 'HDPE removable jerrycan (25 L)',
+        weightKg: '~1.5 kg empty · ~26.5 kg full',
+        weightKgNum: 1.5,
+        materialNote: 'Food-grade 25 L under-sink fresh water jerrycan (−81.5 kg wet vs 100 L tank)',
       };
     case 'waterPump':
       return {
@@ -145,10 +209,10 @@ export function getEstimatedSpecs(item: CamperComponent): EstimatedComponentSpec
       };
     case 'roofRack':
       return {
-        thickness: 'Aluminium extrusions & brackets',
-        weightKg: '~22 kg',
-        weightKgNum: 22,
-        materialNote: 'C-track raised aluminium frame with crossbars',
+        thickness: '4040 side rails · 3030 crossbars · 12× C-track feet',
+        weightKg: '~25.3 kg (incl. A4 hardware)',
+        weightKgNum: 25.3,
+        materialNote: '6.55 m of 4040 + 8.82 m of 3030 extrusion bolted to VS30 roof C-tracks',
       };
     case 'windDeflector':
       return {
@@ -172,25 +236,55 @@ export function getEstimatedSpecs(item: CamperComponent): EstimatedComponentSpec
         materialNote: 'Fogstar Drift Gen2 12V 300Ah LiFePO4 battery bank',
       };
     case 'wetRoom':
-      return {
-        thickness: '80 mm tray · 12 mm lined walls',
-        weightKg: '~32 kg (est.)',
-        weightKgNum: 32,
-        materialNote: 'Waterproof corner shower enclosure with curtain rail',
-      };
-    case 'greyWaterTank':
-      return {
-        thickness: '6 mm insulated MDPE',
-        weightKg: '~6.5 kg empty · ~66.5 kg full',
-        weightKgNum: 6.5,
-        materialNote: 'Under-chassis 60 L baffled grey waste water tank with drain valve',
-      };
+      return isAlu
+        ? {
+            thickness: '3030/2020 alu frame · 4 mm composite',
+            weightKg: '~23 kg (−9 kg vs ply)',
+            weightKgNum: 23,
+            materialNote: '3030/2020 aluminium corner frame + waterproof composite panels',
+          }
+        : {
+            thickness: '80 mm tray · 12 mm lined walls',
+            weightKg: '~32 kg (est.)',
+            weightKgNum: 32,
+            materialNote: 'Waterproof corner shower enclosure with curtain rail',
+          };
+    case 'greyWaterTank': {
+      const isInternalSmall = item.position.y >= 0 && volLiters < 35;
+      return isInternalSmall
+        ? {
+            thickness: 'HDPE removable jerrycan (~25 L)',
+            weightKg: '~2.2 kg empty · ~27 kg full',
+            weightKgNum: 2.2,
+            materialNote: 'Internal 25 L under-sink grey water tank (freeze-proof, clears eSprinter HV battery)',
+          }
+        : {
+            thickness: '6 mm insulated MDPE (spare-wheel bay)',
+            weightKg: '~6.5 kg empty · ~66.5 kg full',
+            weightKgNum: 6.5,
+            materialNote: 'Rear-overhang 60 L baffled grey waste tank behind eSprinter rear axle',
+          };
+    }
     case 'auxHeater':
       return {
         thickness: 'Cast alu burner housing',
         weightKg: '~5.5 kg (incl. ducting & tank)',
         weightKgNum: 5.5,
         materialNote: 'Autoterm Air 2D 2 kW auxiliary heater preserving eSprinter HV range',
+      };
+    case 'retractableStep':
+      return {
+        thickness: '68 mm slim cassette · ribbed alu tread',
+        weightKg: '~5.8 kg (incl. sill brackets)',
+        weightKgNum: 5.8,
+        materialNote: 'Thule Slide-Out 400 manual cassette step mounted to outer sill clear of eSprinter HV battery',
+      };
+    case 'rearLadderWheel':
+      return {
+        thickness: '32 mm tubular alu · 235/65 R16C spare',
+        weightKg: '~39 kg (~11 kg carrier + ~28 kg wheel)',
+        weightKgNum: 39,
+        materialNote: 'Mule Overland Sprinter 907 black powder-coated aluminium ladder & hinge-mounted spare wheel carrier',
       };
     default: {
       const w = Math.max(1, Math.round(volLiters * 0.05));

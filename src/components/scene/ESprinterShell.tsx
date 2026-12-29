@@ -2126,6 +2126,230 @@ const NEXT_REAR_DOOR_ANGLE: Record<RearDoorAngle, RearDoorAngle> = {
  * - Coaxial vertical hinge pins (upper bracket projects further from tapered D-pillar).
  * - Smoothly swings between Closed (0°), 90° check-strap detent, 180°, and 270° (folded flat along body sides).
  */
+/**
+ * Mule Overland / Vanconcept style Sprinter VS30 (907) rear-door ladder + integrated
+ * spare wheel carrier, mounted directly to the left-hand rear door leaf & hinge straps
+ * so it swings smoothly with the door and clears the UK number plate.
+ */
+function RearDoorLadderWheel({
+  height,
+  wallT,
+  pin2AbsX,
+  hingeHeights,
+  mode,
+}: {
+  height: number;
+  wallT: number;
+  pin2AbsX: number;
+  hingeHeights: readonly [number, number];
+  mode: ShellVisibilityMode;
+}) {
+  if (mode === 'hidden') return null;
+  const xray = mode === 'xray';
+  const frameMat = xray
+    ? { color: '#38bdf8', roughness: 0.35, metalness: 0.2, transparent: true, opacity: 0.28, depthWrite: false }
+    : { color: '#181c22', roughness: 0.42, metalness: 0.48 };
+  const rubberMat = xray
+    ? { color: '#38bdf8', roughness: 0.5, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false }
+    : { color: '#15181e', roughness: 0.88, metalness: 0.05 };
+  const rimMat = xray
+    ? { color: '#38bdf8', roughness: 0.35, metalness: 0.3, transparent: true, opacity: 0.26, depthWrite: false }
+    : { color: '#202630', roughness: 0.38, metalness: 0.65 };
+  const stainlessMat = xray
+    ? { color: '#7dd3fc', roughness: 0.3, metalness: 0.4, transparent: true, opacity: 0.35, depthWrite: false }
+    : { color: '#cbd5e1', roughness: 0.25, metalness: 0.85 };
+
+  // Ladder centered at x = -0.42 m on the left rear door (clear of center seam & hinges)
+  const ladderX = -0.42;
+  const railHalfSpan = 0.155; // 310 mm center-to-center rails
+  const railLeftX = ladderX - railHalfSpan; // -0.575 m
+  const railRightX = ladderX + railHalfSpan; // -0.265 m
+  const railBotY = 0.14;
+  const railTopY = height + 0.025;
+  const railH = railTopY - railBotY;
+  const railMidY = (railBotY + railTopY) / 2;
+  const railZ = wallT + 0.095;
+  const doorSkinZ = wallT + 0.016;
+  const standoffLen = railZ - doorSkinZ;
+
+  // Climbing rungs below & above the spare wheel (wheel occupies y ≈ 0.60..1.32 m)
+  const rungYs = [0.24, 0.49, 1.4, 1.64, 1.88];
+
+  // Spare wheel hub center: y = 0.96 m -> tire bottom 0.60 m (160 mm clear above UK plate)
+  const wheelX = ladderX;
+  const wheelY = 0.96;
+  const hubZ = wallT + 0.255;
+
+  return (
+    <group name="rear-door-ladder-wheel">
+      {/* 1. TWO VERTICAL TUBULAR ALUMINIUM LADDER RAILS (Ø 32 mm) */}
+      {[railLeftX, railRightX].map((rx, ri) => (
+        <group key={`rail-${ri}`}>
+          <mesh position={[rx, railMidY, railZ]} castShadow={!xray}>
+            <cylinderGeometry args={[0.016, 0.016, railH, 14]} />
+            <meshStandardMaterial {...frameMat} />
+          </mesh>
+          {/* Top over-door hook clamp wrapping onto the top edge of the rear door */}
+          <mesh position={[rx, railTopY - 0.01, doorSkinZ + standoffLen / 2]} castShadow={!xray}>
+            <boxGeometry args={[0.036, 0.024, standoffLen + 0.03]} />
+            <meshStandardMaterial {...frameMat} />
+          </mesh>
+          <mesh position={[rx, railTopY - 0.035, doorSkinZ - 0.008]}>
+            <boxGeometry args={[0.036, 0.042, 0.014]} />
+            <meshStandardMaterial {...frameMat} />
+          </mesh>
+          {/* Bottom standoff foot & rubber door-skin pad */}
+          <mesh position={[rx, railBotY + 0.012, doorSkinZ + standoffLen / 2]} castShadow={!xray}>
+            <boxGeometry args={[0.036, 0.028, standoffLen + 0.01]} />
+            <meshStandardMaterial {...frameMat} />
+          </mesh>
+          <mesh position={[rx, railBotY + 0.012, doorSkinZ + 0.004]}>
+            <boxGeometry args={[0.044, 0.042, 0.01]} />
+            <meshStandardMaterial {...rubberMat} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* 2. HORIZONTAL ANTI-SLIP SERRATED CLIMBING RUNGS */}
+      {rungYs.map((ry, idx) => (
+        <mesh key={`rung-${idx}`} position={[ladderX, ry, railZ]} castShadow={!xray}>
+          <boxGeometry args={[railHalfSpan * 2, 0.024, 0.034]} />
+          <meshStandardMaterial {...frameMat} />
+        </mesh>
+      ))}
+
+      {/* 3. HINGE-MOUNT LOAD-BEARING TIE ARMS TO LEFT DOOR HINGES (y = 0.22 m & 1.24 m) */}
+      {hingeHeights.map((hy, hi) => {
+        const hingeTargetX = -pin2AbsX + 0.045;
+        const hingeTargetZ = wallT + 0.028;
+        const dx = hingeTargetX - railLeftX;
+        const dz = hingeTargetZ - railZ;
+        const armLen = Math.hypot(dx, dz);
+        const yaw = Math.atan2(dx, dz);
+        return (
+          <group key={`hinge-tie-${hi}`}>
+            <mesh
+              position={[(railLeftX + hingeTargetX) / 2, hy, (railZ + hingeTargetZ) / 2]}
+              rotation={[0, yaw, 0]}
+              castShadow={!xray}
+            >
+              <boxGeometry args={[0.028, 0.036, armLen]} />
+              <meshStandardMaterial {...frameMat} />
+            </mesh>
+            {/* Gusset collar at left ladder rail */}
+            <mesh position={[railLeftX, hy, railZ]}>
+              <boxGeometry args={[0.042, 0.048, 0.042]} />
+              <meshStandardMaterial {...frameMat} />
+            </mesh>
+          </group>
+        );
+      })}
+
+      {/* 4. INTEGRATED SPARE WHEEL CARRIER CRADLE & LOCKING HUB */}
+      <group name="spare-wheel-carrier">
+        {/* Upper & lower carrier crossbars bridging the ladder rails */}
+        {[wheelY - 0.14, wheelY + 0.14].map((cy, ci) => (
+          <mesh key={`carrier-bar-${ci}`} position={[ladderX, cy, railZ]} castShadow={!xray}>
+            <boxGeometry args={[railHalfSpan * 2 + 0.02, 0.036, 0.036]} />
+            <meshStandardMaterial {...frameMat} />
+          </mesh>
+        ))}
+        {/* Standoff A-frame arms projecting from ladder rails to wheel hub flange */}
+        {[-0.1, 0.1].map((ox, oi) => (
+          <mesh
+            key={`carrier-arm-${oi}`}
+            position={[wheelX + ox * 0.65, wheelY, (railZ + hubZ) / 2 - 0.015]}
+            rotation={[0, -ox * 0.9, 0]}
+            castShadow={!xray}
+          >
+            <boxGeometry args={[0.032, 0.18, hubZ - railZ - 0.02]} />
+            <meshStandardMaterial {...frameMat} />
+          </mesh>
+        ))}
+        {/* Circular 6-lug wheel mounting flange */}
+        <mesh position={[wheelX, wheelY, hubZ - 0.025]} rotation={[Math.PI / 2, 0, 0]} castShadow={!xray}>
+          <cylinderGeometry args={[0.105, 0.11, 0.018, 24]} />
+          <meshStandardMaterial {...frameMat} />
+        </mesh>
+      </group>
+
+      {/* 5. FULL-SIZE eSPRINTER 235/65 R16C SPARE WHEEL (Ø 714 mm × 233 mm) */}
+      <group name="rear-door-spare-wheel" position={[wheelX, wheelY, hubZ]}>
+        {/* All-terrain rubber tire casing */}
+        <mesh scale={[1, 1, 1.42]} castShadow={!xray} receiveShadow={!xray}>
+          <torusGeometry args={[0.275, 0.082, 18, 36]} />
+          <meshStandardMaterial {...rubberMat} />
+        </mesh>
+        {/* Outer tread band cylinder for crisp shoulder profile */}
+        <mesh rotation={[Math.PI / 2, 0, 0]} castShadow={!xray}>
+          <cylinderGeometry args={[0.354, 0.354, 0.175, 36, 1, true]} />
+          <meshStandardMaterial {...rubberMat} side={THREE.DoubleSide} />
+        </mesh>
+        {/* Subtle circumferential tread shoulder lugs */}
+        {!xray &&
+          Array.from({ length: 24 }, (_, ti) => {
+            const ang = (ti / 24) * Math.PI * 2;
+            return (
+              <mesh
+                key={`lug-${ti}`}
+                position={[Math.cos(ang) * 0.355, Math.sin(ang) * 0.355, 0]}
+                rotation={[0, 0, ang]}
+              >
+                <boxGeometry args={[0.012, 0.036, 0.2]} />
+                <meshStandardMaterial color="#101318" roughness={0.92} />
+              </mesh>
+            );
+          })}
+        {/* 16" matte black Sprinter wheel rim barrel & outer lip */}
+        <mesh rotation={[Math.PI / 2, 0, 0]} castShadow={!xray}>
+          <cylinderGeometry args={[0.205, 0.205, 0.16, 28]} />
+          <meshStandardMaterial {...rimMat} />
+        </mesh>
+        <mesh position={[0, 0, 0.075]}>
+          <torusGeometry args={[0.198, 0.012, 10, 28]} />
+          <meshStandardMaterial {...rimMat} />
+        </mesh>
+        {/* 6 alloy spokes radiating from hub */}
+        {Array.from({ length: 6 }, (_, si) => {
+          const ang = (si / 6) * Math.PI * 2;
+          return (
+            <mesh
+              key={`spoke-${si}`}
+              position={[Math.cos(ang) * 0.11, Math.sin(ang) * 0.11, 0.068]}
+              rotation={[0, 0, ang]}
+            >
+              <boxGeometry args={[0.155, 0.032, 0.016]} />
+              <meshStandardMaterial {...rimMat} />
+            </mesh>
+          );
+        })}
+        {/* Central hub cap & 6×130 mm stainless Sprinter lug nuts */}
+        <mesh position={[0, 0, 0.082]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.052, 0.058, 0.028, 20]} />
+          <meshStandardMaterial {...frameMat} />
+        </mesh>
+        <mesh position={[0, 0, 0.1]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.016, 0.016, 0.018, 12]} />
+          <meshStandardMaterial {...stainlessMat} />
+        </mesh>
+        {Array.from({ length: 6 }, (_, li) => {
+          const ang = (li / 6) * Math.PI * 2 + Math.PI / 6;
+          return (
+            <mesh
+              key={`bolt-${li}`}
+              position={[Math.cos(ang) * 0.065, Math.sin(ang) * 0.065, 0.084]}
+              rotation={[Math.PI / 2, 0, 0]}
+            >
+              <cylinderGeometry args={[0.0085, 0.0085, 0.018, 6]} />
+              <meshStandardMaterial {...stainlessMat} />
+            </mesh>
+          );
+        })}
+      </group>
+    </group>
+  );
+}
+
 function RearBarnDoors({
   halfW,
   roofW,
@@ -2141,6 +2365,7 @@ function RearBarnDoors({
   rearWinRight,
   showWallLining,
   wallMaterial,
+  rearLadderMode,
 }: {
   halfW: number;
   roofW: number;
@@ -2156,6 +2381,7 @@ function RearBarnDoors({
   rearWinRight: { fritGeom: THREE.BufferGeometry; glassGeom: THREE.BufferGeometry };
   showWallLining: boolean;
   wallMaterial: LiningMaterial;
+  rearLadderMode: ShellVisibilityMode;
 }) {
   const leftArmRef = useRef<THREE.Group>(null);
   const leftDoorPivotRef = useRef<THREE.Group>(null);
@@ -2478,6 +2704,17 @@ function RearBarnDoors({
                     </>
                   )}
 
+                  {/* Rear-door ladder + integrated spare wheel carrier on left-hand door leaf */}
+                  {sign === -1 && (
+                    <RearDoorLadderWheel
+                      height={height}
+                      wallT={wallT}
+                      pin2AbsX={pin2AbsX}
+                      hingeHeights={HingeHeights}
+                      mode={rearLadderMode}
+                    />
+                  )}
+
                   {/* Upholstered upper window surround + upholstered rounded recessed lower insert */}
                   {showWallLining && (
                     <RearDoorInteriorTrim
@@ -2544,6 +2781,7 @@ export function ESprinterShell() {
     shell,
     fanPosition,
     solarRackMode,
+    windDeflectorsMode,
     solarPanelsMode,
     solarLayoutId,
     showWallLining,
@@ -2560,7 +2798,14 @@ export function ESprinterShell() {
     plyFinish,
     wallMaterial,
     ceilingMaterial,
+    components,
+    itemModes,
   } = useVanStore();
+  const ladderItem = components.find((c) => c.id === 'rear-ladder-wheel');
+  const rearLadderMode: ShellVisibilityMode =
+    !ladderItem || !ladderItem.visible
+      ? 'hidden'
+      : (itemModes['rear-ladder-wheel'] ?? 'solid');
   const plyTexture = useMarinePlyTexture();
   const specs = ESPRINTER_L2H2_SPECS[floorVariant];
 
@@ -2846,6 +3091,7 @@ export function ESprinterShell() {
             roofWidth={roofW}
             roofMode={shell.roof}
             solarRackMode={solarRackMode}
+            windDeflectorsMode={windDeflectorsMode}
             solarPanelsMode={solarPanelsMode}
           />
           {/* Removable 6 mm ceiling lining panels + insulation */}
@@ -2938,6 +3184,7 @@ export function ESprinterShell() {
             rearWinRight={rearWinRight}
             showWallLining={showWallLining}
             wallMaterial={wallMaterial}
+            rearLadderMode={rearLadderMode}
           />
         )}
 

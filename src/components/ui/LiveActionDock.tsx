@@ -41,6 +41,10 @@ export function LiveActionDock() {
     setGalleyExtensionOpen,
     sinkCoverOn,
     setSinkCoverOn,
+    kitchenDoorsOpen,
+    setKitchenDoorsOpen,
+    fridgeDoorOpen,
+    setFridgeDoorOpen,
     rearShowerOpen,
     setRearShowerOpen,
     showHangingBunk,
@@ -289,6 +293,34 @@ export function LiveActionDock() {
           title="Place flush hardwood cutting board cover over the sink"
         >
           <span>Sink Cover</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setKitchenDoorsOpen(!kitchenDoorsOpen)}
+          aria-pressed={kitchenDoorsOpen}
+          className={`flex items-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-medium transition-colors ${
+            kitchenDoorsOpen
+              ? 'bg-amber-400 text-slate-950 shadow-sm'
+              : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+          }`}
+          title="Open kitchen cabinet doors, drawers & overhead locker to inspect inside"
+        >
+          <span>{kitchenDoorsOpen ? 'Cabinets Open' : 'Cabinets'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFridgeDoorOpen(!fridgeDoorOpen)}
+          aria-pressed={fridgeDoorOpen}
+          className={`flex items-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-medium transition-colors ${
+            fridgeDoorOpen
+              ? 'bg-sky-400 text-slate-950 shadow-sm'
+              : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+          }`}
+          title="Open LIKEEM 59L fridge door to inspect shelves & door swing"
+        >
+          <span>{fridgeDoorOpen ? 'Fridge Open' : 'Fridge'}</span>
         </button>
 
         {hasToiletToggle && (

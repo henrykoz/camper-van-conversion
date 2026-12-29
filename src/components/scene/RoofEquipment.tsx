@@ -1,5 +1,6 @@
 import { Edges } from '@react-three/drei';
-import { ShellVisibilityMode } from '../../store/useVanStore';
+import { ShellVisibilityMode, useVanStore } from '../../store/useVanStore';
+import { ALU_FINISH_META } from './AluProfileFrame';
 
 export type FanPosition = 'front' | 'rear';
 
@@ -266,6 +267,7 @@ interface RoofEquipmentProps {
   roofWidth: number;
   roofMode: ShellVisibilityMode;
   solarRackMode: ShellVisibilityMode;
+  windDeflectorsMode: ShellVisibilityMode;
   solarPanelsMode: ShellVisibilityMode;
 }
 
@@ -281,26 +283,60 @@ export function RoofEquipment({
   roofWidth,
   roofMode,
   solarRackMode,
+  windDeflectorsMode,
   solarPanelsMode,
 }: RoofEquipmentProps) {
+  const aluFrameFinish = useVanStore((s) => s.aluFrameFinish);
   if (roofMode === 'hidden') return null;
 
+  const aluMeta = ALU_FINISH_META[aluFrameFinish];
   const rackXray = solarRackMode === 'xray';
+  const deflectorXray = windDeflectorsMode === 'xray';
   const panelXray = solarPanelsMode === 'xray';
-  const xray = rackXray;
   const crownTopY = wallTopY + crownH + roofThickness;
   // Rails clear the 64 mm Le Mans covers (+ 10 mm airflow)
   const railY = crownTopY + RACK_STAND_OFF + 0.02;
-  const railX = roofWidth / 2 - 0.11; // bolted into factory Sprinter roof C-tracks
+  const railX = roofWidth / 2 - 0.11; // bolted into factory Sprinter roof C-tracks (1,300 mm c/c)
   const rackLen = layout.rackEnd - layout.rackStart;
   const rackMidZ = (layout.rackStart + layout.rackEnd) / 2;
   const footCount = 6;
   const footBaseY = wallTopY + crownH * 0.72 + roofThickness;
 
+  // Shared 3030 panel crossbars: outer front/rear edges + mid-clamp seams between adjacent panels
+  const panelBarZs: number[] = [];
+  if (layout.panels.length > 0) {
+    const first = layout.panels[0];
+    panelBarZs.push(first.z - first.length / 2 + 0.04);
+    for (let i = 0; i < layout.panels.length - 1; i++) {
+      const a = layout.panels[i];
+      const b = layout.panels[i + 1];
+      panelBarZs.push((a.z + a.length / 2 + (b.z - b.length / 2)) / 2);
+    }
+    const last = layout.panels[layout.panels.length - 1];
+    panelBarZs.push(last.z + last.length / 2 - 0.04);
+  }
+  const crossbarSpan = railX * 2 - 0.04; // flush between 4040 side rails (1,260 mm)
+
   const rackAlu = {
-    color: '#b8c0cc',
+    color: aluMeta.color,
+    roughness: aluMeta.roughness,
+    metalness: aluMeta.metalness,
+    transparent: rackXray,
+    opacity: rackXray ? 0.3 : 1,
+    depthWrite: !rackXray,
+  };
+  const slotMat = {
+    color: aluMeta.slotColor,
+    roughness: 0.75,
+    metalness: 0.2,
+    transparent: rackXray,
+    opacity: rackXray ? 0.25 : 1,
+    depthWrite: !rackXray,
+  };
+  const bracketMat = {
+    color: aluMeta.bracketColor,
     roughness: 0.35,
-    metalness: 0.85,
+    metalness: 0.75,
     transparent: rackXray,
     opacity: rackXray ? 0.3 : 1,
     depthWrite: !rackXray,
@@ -320,45 +356,125 @@ export function RoofEquipment({
       <LeMansFan z={layout.fanZFront} crownTopY={crownTopY} roofThickness={roofThickness} />
       <LeMansFan z={layout.fanZRear} crownTopY={crownTopY} roofThickness={roofThickness} />
 
-      {/* ===== ALUMINIUM ROOF RACK & CROSS BARS ===== */}
+      {/* ===== ALUMINIUM 4040 / 3030 T-SLOT ROOF RACK ===== */}
       {solarRackMode !== 'hidden' && (
         <group name="roof-rack">
+          {/* 2× 4040 longitudinal side rails + C-track riser towers + EPDM pads + splice plates */}
           {([-1, 1] as const).map((sign) => (
             <group key={sign}>
+              {/* Factory Sprinter roof C-track channel */}
+              <mesh position={[sign * railX, footBaseY - 0.004, rackMidZ]}>
+                <boxGeometry args={[0.044, 0.008, rackLen + 0.06]} />
+                <meshStandardMaterial color="#1e293b" roughness={0.5} metalness={0.4} />
+              </mesh>
+              {/* 4040 T-slot side rail (40 × 40 mm) */}
               <mesh position={[sign * railX, railY, rackMidZ]} castShadow={!rackXray}>
                 <boxGeometry args={[0.04, 0.04, rackLen]} />
                 <meshStandardMaterial {...rackAlu} />
+                <Edges color={rackXray ? '#38bdf8' : aluMeta.edgeColor} threshold={25} />
               </mesh>
+              {/* Recessed T-slot groove lines on outer & top faces */}
+              <mesh position={[sign * (railX + 0.0206), railY, rackMidZ]}>
+                <boxGeometry args={[0.0012, 0.01, rackLen - 0.02]} />
+                <meshStandardMaterial {...slotMat} />
+              </mesh>
+              <mesh position={[sign * railX, railY + 0.0206, rackMidZ]}>
+                <boxGeometry args={[0.01, 0.0012, rackLen - 0.02]} />
+                <meshStandardMaterial {...slotMat} />
+              </mesh>
+              {/* Linear splice plate at midpoint (joins two 1,637 mm courier-friendly 4040 halves) */}
+              <mesh position={[sign * (railX - 0.022), railY, rackMidZ]}>
+                <boxGeometry args={[0.005, 0.032, 0.16]} />
+                <meshStandardMaterial {...bracketMat} />
+              </mesh>
+              {/* 6× VS30 Sprinter C-track riser towers per side (12 total) */}
               {Array.from({ length: footCount }).map((_, i) => {
                 const z = layout.rackStart + 0.05 + (i * (rackLen - 0.1)) / (footCount - 1);
-                const footH = railY - footBaseY;
+                const footH = railY - 0.02 - footBaseY;
                 return (
-                  <mesh key={i} position={[sign * railX, footBaseY + footH / 2, z]}>
-                    <boxGeometry args={[0.035, footH, 0.05]} />
-                    <meshStandardMaterial {...rackAlu} />
-                  </mesh>
+                  <group key={i} position={[sign * railX, footBaseY, z]}>
+                    {/* 3 mm EPDM rubber isolation pad */}
+                    <mesh position={[0, 0.0015, 0]}>
+                      <boxGeometry args={[0.046, 0.003, 0.072]} />
+                      <meshStandardMaterial color="#0f172a" roughness={0.95} />
+                    </mesh>
+                    {/* Base C-track foot flange + M8 T-bolt heads */}
+                    <mesh position={[0, 0.006, 0]}>
+                      <boxGeometry args={[0.042, 0.006, 0.068]} />
+                      <meshStandardMaterial {...bracketMat} />
+                    </mesh>
+                    {([-0.022, 0.022] as const).map((bz) => (
+                      <mesh key={bz} position={[0, 0.011, bz]}>
+                        <cylinderGeometry args={[0.005, 0.005, 0.005, 8]} />
+                        <meshStandardMaterial color="#e2e8f0" metalness={0.85} roughness={0.25} />
+                      </mesh>
+                    ))}
+                    {/* Laser-cut riser tower clearing 64 mm Le Mans fans */}
+                    <mesh position={[0, footH / 2 + 0.003, 0]} castShadow={!rackXray}>
+                      <boxGeometry args={[0.012, footH, 0.052]} />
+                      <meshStandardMaterial {...bracketMat} />
+                      <Edges color={rackXray ? '#38bdf8' : '#334155'} threshold={25} />
+                    </mesh>
+                    {/* Top M8 clamping flange bolted to underside of 4040 rail */}
+                    <mesh position={[0, footH - 0.002, 0]}>
+                      <boxGeometry args={[0.038, 0.006, 0.058]} />
+                      <meshStandardMaterial {...bracketMat} />
+                    </mesh>
+                  </group>
                 );
               })}
             </group>
           ))}
 
+          {/* 2× 3030 perimeter end crossbars (flush between 4040 side rails) + 90° corner gussets */}
           {[layout.rackStart, layout.rackEnd].map((z, i) => (
-            <mesh key={i} position={[0, railY, z]}>
-              <boxGeometry args={[railX * 2 + 0.04, 0.04, 0.03]} />
-              <meshStandardMaterial {...rackAlu} />
-            </mesh>
+            <group key={`end-bar-${i}`} position={[0, railY, z]}>
+              <mesh castShadow={!rackXray}>
+                <boxGeometry args={[crossbarSpan, 0.03, 0.03]} />
+                <meshStandardMaterial {...rackAlu} />
+                <Edges color={rackXray ? '#38bdf8' : aluMeta.edgeColor} threshold={25} />
+              </mesh>
+              <mesh position={[0, 0.0156, 0]}>
+                <boxGeometry args={[crossbarSpan - 0.02, 0.0012, 0.008]} />
+                <meshStandardMaterial {...slotMat} />
+              </mesh>
+              {([-1, 1] as const).map((s) => (
+                <mesh key={`end-gusset-${s}`} position={[s * (crossbarSpan / 2 - 0.018), 0, i === 0 ? 0.024 : -0.024]}>
+                  <boxGeometry args={[0.032, 0.028, 0.028]} />
+                  <meshStandardMaterial {...bracketMat} />
+                </mesh>
+              ))}
+            </group>
           ))}
 
-          {/* Cross bars under each panel position */}
-          {layout.panels.map((panel, i) => {
-            const halfL = panel.length / 2;
-            return [-halfL * 0.7, halfL * 0.7].map((dz, j) => (
-              <mesh key={`${i}-${j}`} position={[0, railY + 0.035, panel.z + dz]}>
-                <boxGeometry args={[railX * 2 + 0.04, 0.03, 0.035]} />
+          {/* 5× shared 3030 solar crossbars + 90° corner gussets + 35 mm solar clamps */}
+          {panelBarZs.map((bz, idx) => (
+            <group key={`panel-bar-${idx}`} position={[0, railY + 0.035, bz]}>
+              <mesh castShadow={!rackXray}>
+                <boxGeometry args={[railX * 2 + 0.04, 0.03, 0.03]} />
                 <meshStandardMaterial {...rackAlu} />
+                <Edges color={rackXray ? '#38bdf8' : aluMeta.edgeColor} threshold={25} />
               </mesh>
-            ));
-          })}
+              <mesh position={[0, 0.0156, 0]}>
+                <boxGeometry args={[railX * 2 + 0.02, 0.0012, 0.008]} />
+                <meshStandardMaterial {...slotMat} />
+              </mesh>
+              {/* 90° L-brackets joining crossbar to 4040 side rails */}
+              {([-1, 1] as const).map((s) => (
+                <mesh key={`bar-brkt-${s}`} position={[s * (railX - 0.022), -0.018, 0]}>
+                  <boxGeometry args={[0.028, 0.028, 0.028]} />
+                  <meshStandardMaterial {...bracketMat} />
+                </mesh>
+              ))}
+              {/* Solar mid/end clamp pads on top of crossbar */}
+              {([-1, 1] as const).map((s) => (
+                <mesh key={`clamp-${s}`} position={[s * (railX - 0.06), 0.034, 0]}>
+                  <boxGeometry args={[0.04, 0.038, 0.024]} />
+                  <meshStandardMaterial color="#1e293b" metalness={0.65} roughness={0.35} />
+                </mesh>
+              ))}
+            </group>
+          ))}
         </group>
       )}
 
@@ -410,20 +526,17 @@ export function RoofEquipment({
         </group>
       )}
 
-      {/* ===== AERO WIND DEFLECTORS — full aluminium rack perimeter ===== */}
-      {solarRackMode !== 'hidden' && (
+      {/* ===== AERO WIND DEFLECTORS — shortened perimeter skirt clearing solar panels ===== */}
+      {windDeflectorsMode !== 'hidden' && (
         <group name="roof-rack-deflectors">
           {(() => {
             const roofGap = 0.012;
-            const maxThickness = layout.panels.reduce(
-              (t, p) => Math.max(t, p.thickness),
-              SOLAR_PANEL.thickness,
-            );
-            // Cover rails + tallest panel cell surface
-            const contentTopLocal = 0.068 + maxThickness / 2 + 0.006;
+            // Stop 2.5 mm below the overhanging 1,480 mm solar panel underside
+            // (panel underside = railY + 0.068 - 0.035/2 = railY + 0.0505)
+            // so the perimeter skirt shrouds the C-track feet & 4040 rails with zero panel interference.
             const deflectorBottom = crownTopY + roofGap;
-            const deflectorTop = railY + contentTopLocal + 0.012;
-            const deflectorH = deflectorTop - deflectorBottom;
+            const deflectorTop = railY + 0.048;
+            const deflectorH = Math.max(0.04, deflectorTop - deflectorBottom);
             const deflectorMidY = deflectorBottom + deflectorH / 2;
             const wallT = 0.01; // trim thickness
             const overhang = 0.018; // past outer aluminium profile face
@@ -440,7 +553,7 @@ export function RoofEquipment({
             const sideLen = rearZ - frontZ + wallT;
             const sideMidZ = (frontZ + rearZ) / 2;
             const endWidth = sideX * 2 - wallT;
-            // Top lip sits over the outer rail / crossbar edge
+            // Top return lip tucks cleanly under the panel underside against the 4040 rail
             const lipSideX = railOuterX + wallT / 2;
             // Front windscreen rake: pivot at roof-gap base, top leans aft (~12°)
             const frontRakeRad = (12 * Math.PI) / 180;
@@ -449,9 +562,9 @@ export function RoofEquipment({
               color: '#0b1220',
               roughness: 0.45,
               metalness: 0.05,
-              transparent: xray,
-              opacity: xray ? 0.35 : 1,
-              depthWrite: !xray,
+              transparent: deflectorXray,
+              opacity: deflectorXray ? 0.35 : 1,
+              depthWrite: !deflectorXray,
             };
 
             return (
@@ -460,7 +573,7 @@ export function RoofEquipment({
                   <mesh
                     key={sign}
                     position={[sign * sideX, deflectorMidY, sideMidZ]}
-                    castShadow={!xray}
+                    castShadow={!deflectorXray}
                   >
                     <boxGeometry args={[wallT, deflectorH, sideLen]} />
                     <meshStandardMaterial {...trim} />
@@ -471,7 +584,7 @@ export function RoofEquipment({
                   position={[0, deflectorBottom, frontZ]}
                   rotation={[frontRakeRad, 0, 0]}
                 >
-                  <mesh position={[0, deflectorH / 2, 0]} castShadow={!xray}>
+                  <mesh position={[0, deflectorH / 2, 0]} castShadow={!deflectorXray}>
                     <boxGeometry args={[endWidth, deflectorH, wallT]} />
                     <meshStandardMaterial {...trim} />
                   </mesh>
@@ -481,7 +594,7 @@ export function RoofEquipment({
                   </mesh>
                 </group>
                 {/* Rear: remains vertical */}
-                <mesh position={[0, deflectorMidY, rearZ]} castShadow={!xray}>
+                <mesh position={[0, deflectorMidY, rearZ]} castShadow={!deflectorXray}>
                   <boxGeometry args={[endWidth, deflectorH, wallT]} />
                   <meshStandardMaterial {...trim} />
                 </mesh>

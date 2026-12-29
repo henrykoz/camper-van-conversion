@@ -3,6 +3,7 @@ import { Edges, RoundedBox } from '@react-three/drei';
 import { CamperComponent } from '../../data/starterComponents';
 import { mm } from '../../data/vanSpecs';
 import { useVanStore } from '../../store/useVanStore';
+import { ALU_FINISH_META, AluProfileFrame } from './AluProfileFrame';
 import { CUSHION_MATERIAL_META, useUpholsteryTexture } from './PlyLining';
 
 interface Finish {
@@ -244,6 +245,13 @@ export function LagunTable({
 export function FrontLounge({ item, edgeColor, plyMat, ...highlight }: FurnitureProps) {
   const expanded = useVanStore((s) => s.bedExpanded);
   const mirror = useVanStore((s) => s.driveSide === 'RHD' ? -1 : 1);
+  const frontLoungeConfig = useVanStore((s) => s.frontLoungeConfig);
+  const constructionMode = useVanStore((s) => s.constructionMode);
+  const aluFrameFinish = useVanStore((s) => s.aluFrameFinish);
+  const aluFrameReveal = useVanStore((s) => s.aluFrameReveal);
+  const isAlu = constructionMode === 'alu';
+  const showSkin = !isAlu || aluFrameReveal === 'skinned';
+  const aluMeta = ALU_FINISH_META[aluFrameFinish];
   const sofaCushionsMode = useVanStore((s) => s.sofaCushionsMode);
   const sofaBoxesMode = useVanStore((s) => s.sofaBoxesMode);
   const cushionMaterial = useVanStore((s) => s.cushionMaterial);
@@ -263,8 +271,9 @@ export function FrontLounge({ item, edgeColor, plyMat, ...highlight }: Furniture
   // Measure from the solid wall towards the sliding door, and from the cab back.
   const seat = 0.66; // long arm depth into the aisle (unchanged)
   const front = 0.63; // short-arm (front return) thickness along Z
-  // Short arm spans the full interior width (was ~1.19 m / two-thirds).
-  const span = w - 0.02;
+  // Full-width return vs trimmed return clearing the 1,260 mm sliding door opening.
+  const span = frontLoungeConfig.sofaArm === 'trimmed' ? 1.18 : w - 0.02;
+  const isLagun = frontLoungeConfig.tableStyle === 'lagun';
   const table = { width: 0.45, depth: 0.65, z: front + 0.05 };
   // Pedestal sits in the L crook (aisle side of the long arm), not past a truncated return.
   const tableX = seat + 0.08;
@@ -285,9 +294,11 @@ export function FrontLounge({ item, edgeColor, plyMat, ...highlight }: Furniture
 
   function ply(x: number, z: number, width: number, depth: number, height: number) {
     if (sofaBoxesMode === 'hidden') return null;
+    if (!showSkin && height > 0.05) return null;
+    const inset = isAlu && height > 0.05 ? 0.012 : 0;
     return (
       <mesh position={[x + width / 2, base - height / 2, z + depth / 2]} castShadow={!boxXray} receiveShadow={!boxXray}>
-        <boxGeometry args={[width, height, depth]} />
+        <boxGeometry args={[Math.max(0.01, width - inset), Math.max(0.01, height - inset), Math.max(0.01, depth - inset)]} />
         <meshStandardMaterial {...baseMat} />
         <Edges color={boxXray ? '#38bdf8' : edgeColor} threshold={20} />
       </mesh>
@@ -297,6 +308,41 @@ export function FrontLounge({ item, edgeColor, plyMat, ...highlight }: Furniture
   return (
     <group scale={[mirror, 1, 1]}>
       <group position={[-w / 2, -h / 2, -d / 2]}>
+        {/* 3030 aluminium T-slot extrusion skeleton with 90° corner brackets & diagonal braces */}
+        {isAlu && sofaBoxesMode !== 'hidden' && (
+          <group name="lounge-alu-3030-skeleton">
+            {/* Short-arm 3030 frame */}
+            <group position={[0.01 + (span - 0.02) / 2, base / 2, 0.01 + (front - 0.01) / 2]}>
+              <AluProfileFrame
+                width={span - 0.02}
+                height={base}
+                depth={front - 0.01}
+                profile="3030"
+                finish={aluFrameFinish}
+                baysZ={1}
+                diagonalBraces
+                brackets
+                emissive={highlight.emissive}
+                emissiveIntensity={highlight.emissiveIntensity}
+              />
+            </group>
+            {/* Long-arm 3030 frame */}
+            <group position={[0.25 + (seat - 0.26) / 2, base / 2, front + (d - front - 0.01) / 2]}>
+              <AluProfileFrame
+                width={seat - 0.26}
+                height={base}
+                depth={d - front - 0.01}
+                profile="3030"
+                finish={aluFrameFinish}
+                baysZ={2}
+                diagonalBraces
+                brackets
+                emissive={highlight.emissive}
+                emissiveIntensity={highlight.emissiveIntensity}
+              />
+            </group>
+          </group>
+        )}
         {/* Storage plinth steps in at the rear wheel housing. */}
         {ply(0.01, 0.01, span - 0.02, front - 0.01, base)}
         {ply(0.25, front, seat - 0.26, d - front - 0.01, base)}
@@ -306,7 +352,7 @@ export function FrontLounge({ item, edgeColor, plyMat, ...highlight }: Furniture
         {cushion(0, tableEnd, seat, d - tableEnd)}
 
         {/* Partial-height bulkhead / splashback along the short arm (cab face).
-            Spans the full return width; top sits ~60 mm above the backrest/armrest
+            Spans the short-arm width; top sits ~60 mm above the backrest/armrest
             crest (backrest top ≈ seat + 455 mm) and well below the H2 ceiling. */}
         {(() => {
           const backrestTop = h + 0.455;
@@ -328,42 +374,52 @@ export function FrontLounge({ item, edgeColor, plyMat, ...highlight }: Furniture
         })()}
 
         <group position={[tableX + table.width / 2, 0, table.z + table.depth / 2]}>
-          <PedestalTable width={table.width} depth={table.depth} height={expanded ? base : 0.72}
-            color="#d6b98c" edgeColor={edgeColor} {...highlight} />
+          {isLagun ? (
+            <LagunTable
+              width={table.width}
+              depth={table.depth}
+              height={expanded ? null : 0.72}
+              color="#d6b98c"
+              mountX={seat - (tableX + table.width / 2)}
+              edgeColor={edgeColor}
+              {...highlight}
+            />
+          ) : (
+            <PedestalTable
+              width={table.width}
+              depth={table.depth}
+              height={expanded ? base : 0.72}
+              color="#d6b98c"
+              edgeColor={edgeColor}
+              {...highlight}
+            />
+          )}
         </group>
         {expanded ? (
           <group name="bed-infill">
-            {/* Full width up to the sliding side door (z = 1,400 mm / local 1.35 m),
-                then stepped clear of the 500 mm extended kitchen unit (8 mm gap). */}
-            {(() => {
-              const kitchenCutZ = 1.35;
-              const footSpan = w - 0.508;
-              return (
-                <>
-                  {/* Full-width ply & cushion from cab back (z=0) to sliding door edge (z=1.35 / world 1,400 mm) */}
-                  {ply(span, 0, w - span, kitchenCutZ, 0.025)}
-                  {ply(seat, front, span - seat, table.z - front, 0.025)}
-                  {ply(seat, table.z, tableX - seat, table.depth, 0.025)}
-                  {ply(seat, tableEnd, span - seat, kitchenCutZ - tableEnd, 0.025)}
-                  {/* Stepped foot ply & cushion clearing the 500 mm extended kitchen (z=1.35..1.95) */}
-                  {ply(seat, kitchenCutZ, footSpan - seat, d - kitchenCutZ, 0.025)}
-                  {[0.08, kitchenCutZ - 0.08].map((z) => (
-                    <mesh key={`leg-head-${z}`} position={[w - 0.26, (base - 0.025) / 2, z]}>
-                      <boxGeometry args={[0.04, base - 0.025, 0.04]} />
-                      <meshStandardMaterial color="#475569" metalness={0.6} />
-                    </mesh>
-                  ))}
-                  <mesh position={[footSpan - 0.08, (base - 0.025) / 2, d - 0.08]}>
-                    <boxGeometry args={[0.04, base - 0.025, 0.04]} />
-                    <meshStandardMaterial color="#475569" metalness={0.6} />
-                  </mesh>
-                  {cushion(seat, front, span - seat, tableEnd - front)}
-                  {cushion(seat, tableEnd, span - seat, kitchenCutZ - tableEnd)}
-                  {cushion(seat, kitchenCutZ, footSpan - seat, d - kitchenCutZ)}
-                  {cushion(span, 0, w - span, kitchenCutZ)}
-                </>
-              );
-            })()}
+            {/* Full-width rectangular 1,686 × 1,950 mm bed (3-unit kitchen starts flush at z = 2,000 mm) */}
+            {ply(span, 0, w - span, d, 0.025)}
+            {isLagun ? (
+              ply(seat, front, span - seat, d - front, 0.025)
+            ) : (
+              <>
+                {ply(seat, front, span - seat, table.z - front, 0.025)}
+                {ply(seat, table.z, tableX - seat, table.depth, 0.025)}
+                {ply(seat, tableEnd, span - seat, d - tableEnd, 0.025)}
+              </>
+            )}
+            {[0.08, d / 2, d - 0.08].map((z) => (
+              <mesh key={`leg-full-${z}`} position={[w - 0.22, (base - 0.025) / 2, z]}>
+                <boxGeometry args={[0.03, base - 0.025, 0.03]} />
+                <meshStandardMaterial
+                  color={isAlu ? aluMeta.color : '#475569'}
+                  metalness={isAlu ? aluMeta.metalness : 0.6}
+                  roughness={isAlu ? aluMeta.roughness : 0.4}
+                />
+              </mesh>
+            ))}
+            {cushion(seat, front, span - seat, d - front)}
+            {cushion(span, 0, w - span, d)}
           </group>
         ) : (
           <group name="l-backrests">
@@ -397,6 +453,11 @@ const OUTER_ARMREST_H = TWIN_SEAT_GAP; // 446 mm tall above the cushion (= width
 export function TwinLoungeBench({ item, edgeColor, plyMat, ...highlight }: FurnitureProps) {
   const bedExpanded = useVanStore((s) => s.bedExpanded);
   const lightsSofas = useVanStore((s) => s.lightsSofas);
+  const constructionMode = useVanStore((s) => s.constructionMode);
+  const aluFrameFinish = useVanStore((s) => s.aluFrameFinish);
+  const aluFrameReveal = useVanStore((s) => s.aluFrameReveal);
+  const isAlu = constructionMode === 'alu';
+  const showSkin = !isAlu || aluFrameReveal === 'skinned';
   const sofaCushionsMode = useVanStore((s) => s.sofaCushionsMode);
   const sofaBoxesMode = useVanStore((s) => s.sofaBoxesMode);
   const cushionMaterial = useVanStore((s) => s.cushionMaterial);
@@ -448,7 +509,24 @@ export function TwinLoungeBench({ item, edgeColor, plyMat, ...highlight }: Furni
     <group name="twin-lounge-bench">
       {sofaBoxesMode !== 'hidden' && (
         <group position={[boxOffsetX, 0, 0]}>
-          {isDoorBench ? (
+          {/* 3030 aluminium T-slot extrusion skeleton with cross-bearers, 90° brackets & diagonal braces */}
+          {isAlu && (
+            <group position={[0, boxCenterY, 0]}>
+              <AluProfileFrame
+                width={boxW}
+                height={baseH}
+                depth={boxD}
+                profile="3030"
+                finish={aluFrameFinish}
+                baysZ={3}
+                diagonalBraces
+                brackets
+                emissive={highlight.emissive}
+                emissiveIntensity={highlight.emissiveIntensity}
+              />
+            </group>
+          )}
+          {showSkin && (isDoorBench ? (
           (() => {
             // Front slide-out drawer cubby on the sliding-door-side sofa for the BOXIO toilet
             const cubbyW = 0.34;
@@ -518,11 +596,17 @@ export function TwinLoungeBench({ item, edgeColor, plyMat, ...highlight }: Furni
           })()
         ) : (
           <mesh name="seat-base" position={[0, boxCenterY, 0]} castShadow={!boxXray} receiveShadow={!boxXray}>
-            <boxGeometry args={[boxW, baseH, boxD]} />
+            <boxGeometry
+              args={[
+                isAlu ? boxW - 0.012 : boxW,
+                isAlu ? baseH - 0.012 : baseH,
+                isAlu ? boxD - 0.012 : boxD,
+              ]}
+            />
             <meshStandardMaterial {...baseMat} />
             <Edges color={boxXray ? '#38bdf8' : edgeColor} threshold={20} />
           </mesh>
-        )}
+        ))}
         </group>
       )}
 

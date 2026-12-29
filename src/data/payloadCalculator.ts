@@ -1,11 +1,18 @@
 import { CamperComponent, LayoutPresetId } from './starterComponents';
 import { getEstimatedSpecs } from './componentSpecs';
+import type { ConstructionMode } from '../components/scene/AluProfileFrame';
 import type { CabSeparation } from '../store/useVanStore';
 
 /** eSprinter L2 wheelbase coordinates relative to bulkhead (z = 0 mm). */
 export const FRONT_AXLE_Z = -1520;
 export const REAR_AXLE_Z = 2150;
 export const WHEELBASE_MM = REAR_AXLE_Z - FRONT_AXLE_Z; // 3,670 mm
+
+/**
+ * 1st-gen Mercedes-Benz eSprinter L2H2 FWD (55 kWh gross / 47 kWh usable, UK RHD).
+ * 3,500 kg GVW − ~2,769 kg MIRO (which already includes a 75 kg driver) = 731 kg nominal payload.
+ */
+export const GEN1_55KWH_PAYLOAD_LIMIT_KG = 731;
 
 export interface PayloadParams {
   components: CamperComponent[];
@@ -23,10 +30,12 @@ export interface PayloadParams {
   adults: 1 | 2 | 3;
   wetWater: boolean;
   payloadLimitKg: number;
+  constructionMode?: ConstructionMode;
 }
 
 export interface PayloadBreakdown {
   componentsDryKg: number;
+  weightSavedKg: number;
   envelopeKg: number;
   waterKg: number;
   passengersKg: number;
@@ -50,14 +59,19 @@ export function calculatePayload(params: PayloadParams): PayloadBreakdown {
   };
 
   // 1. Visible conversion components (dry weight)
+  const mode: ConstructionMode = params.constructionMode ?? 'alu';
   let componentsDryKg = 0;
+  let plyBaselineKg = 0;
   for (const c of params.components) {
     if (!c.visible) continue;
-    const w = getEstimatedSpecs(c).weightKgNum;
+    const w = getEstimatedSpecs(c, mode).weightKgNum;
+    const wPly = getEstimatedSpecs(c, 'ply').weightKgNum;
     const zCenter = c.position.z + c.dimensions.depth / 2;
     componentsDryKg += w;
+    plyBaselineKg += wPly;
     addMass(w, zCenter);
   }
+  const weightSavedKg = Math.max(0, Math.round(plyBaselineKg - componentsDryKg));
 
   // 2. Shell lining, floor, hardware & structural add-ons
   let envelopeKg = 0;
@@ -84,14 +98,14 @@ export function calculatePayload(params: PayloadParams): PayloadBreakdown {
     addEnv(7, -100);
   }
 
-  // 3. Water load (100 L fresh tank + 10 L hot water heater)
+  // 3. Water load (25 L fresh under-sink jerrycan + 10 L hot water heater)
   let waterKg = 0;
   if (params.wetWater) {
     const tank = params.components.find((c) => c.visible && c.visualType === 'waterTank');
     const heater = params.components.find((c) => c.visible && c.visualType === 'waterHeater');
     if (tank) {
-      waterKg += 100;
-      addMass(100, tank.position.z + tank.dimensions.depth / 2);
+      waterKg += 25;
+      addMass(25, tank.position.z + tank.dimensions.depth / 2);
     }
     if (heater) {
       waterKg += 10;
@@ -99,8 +113,9 @@ export function calculatePayload(params: PayloadParams): PayloadBreakdown {
     }
   }
 
-  // 4. Adults (75 kg ea, seated in cab z = -580 mm) & personal gear/food (25 kg ea, z = 1,900 mm)
-  const passengersKg = params.adults * 75;
+  // 4. Additional passengers beyond the 75 kg driver already included in UK/EU MIRO (2,769 kg),
+  //    plus personal gear/food (25 kg per adult, z = 1,900 mm).
+  const passengersKg = Math.max(0, params.adults - 1) * 75;
   addMass(passengersKg, -580);
 
   const gearKg = params.adults * 25;
@@ -122,6 +137,7 @@ export function calculatePayload(params: PayloadParams): PayloadBreakdown {
 
   return {
     componentsDryKg: Math.round(componentsDryKg),
+    weightSavedKg,
     envelopeKg: Math.round(envelopeKg),
     waterKg: Math.round(waterKg),
     passengersKg,

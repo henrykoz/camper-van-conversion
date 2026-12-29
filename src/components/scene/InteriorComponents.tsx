@@ -6,6 +6,7 @@ import { CamperComponent } from '../../data/starterComponents';
 import { ESPRINTER_L2H2_SPECS, mm, wallInwardAt } from '../../data/vanSpecs';
 import { useVanStore } from '../../store/useVanStore';
 import { FrontLounge, LagunTable, PedestalTable, TwinLoungeBench } from './LoungeFurniture';
+import { ALU_FINISH_META, AluProfileFrame } from './AluProfileFrame';
 import {
   CUSHION_MATERIAL_META,
   KITCHEN_FINISH_META,
@@ -22,6 +23,102 @@ import { SleepAreaDivider } from './SleepAreaDivider';
 import { ScalePeople } from './ScalePeople';
 import { InteriorLighting } from './InteriorLighting';
 import { ThreeAdultFeatures } from './ThreeAdultFeatures';
+
+/** Animated under-sill Thule Slide-Out 400 retractable step synced with the sliding door. */
+function RetractableStepMesh({
+  w,
+  h,
+  d,
+  outwardSign,
+  open,
+  xray,
+  edgeColor,
+  emissive,
+  emissiveIntensity,
+}: {
+  w: number;
+  h: number;
+  d: number;
+  outwardSign: 1 | -1;
+  open: boolean;
+  xray: boolean;
+  edgeColor: string;
+  emissive: string;
+  emissiveIntensity: number;
+}) {
+  const trayRef = useRef<THREE.Group>(null);
+  const slideDist = 0.25;
+
+  useFrame((_, delta) => {
+    if (!trayRef.current) return;
+    const targetX = open ? outwardSign * slideDist : 0;
+    trayRef.current.position.x = THREE.MathUtils.lerp(
+      trayRef.current.position.x,
+      targetX,
+      Math.min(1, delta * 8),
+    );
+  });
+
+  const xrayProps = xray ? { transparent: true, opacity: 0.25, depthWrite: false } : {};
+
+  return (
+    <group name="retractable-sliding-door-step">
+      {/* Slim dark-steel under-sill cassette housing */}
+      <mesh position={[0, h * 0.14, 0]} castShadow={!xray} receiveShadow={!xray}>
+        <boxGeometry args={[w, h * 0.72, d]} />
+        <meshStandardMaterial
+          color="#1e293b"
+          roughness={0.55}
+          metalness={0.5}
+          emissive={emissive}
+          emissiveIntensity={emissiveIntensity}
+          {...xrayProps}
+        />
+        <Edges color={xray ? '#38bdf8' : edgeColor} threshold={20} />
+      </mesh>
+      {/* 2 outer-sill mounting brackets (bolt to outer rocker flange, clear of HV battery pan) */}
+      {([-d * 0.34, d * 0.34] as const).map((bz) => (
+        <mesh key={`step-brkt-${bz}`} position={[outwardSign * (w * 0.16), h * 0.62, bz]}>
+          <boxGeometry args={[w * 0.55, 0.028, 0.045]} />
+          <meshStandardMaterial color="#334155" metalness={0.65} roughness={0.4} {...xrayProps} />
+        </mesh>
+      ))}
+      {/* Sliding ribbed anodized aluminium step tray */}
+      <group ref={trayRef} position={[open ? outwardSign * slideDist : 0, -h * 0.12, 0]}>
+        {/* Main anodized aluminium step deck */}
+        <RoundedBox
+          args={[w - 0.015, 0.028, d - 0.03]}
+          radius={0.005}
+          smoothness={2}
+          castShadow={!xray}
+          receiveShadow={!xray}
+        >
+          <meshStandardMaterial
+            color="#cbd5e1"
+            metalness={0.78}
+            roughness={0.3}
+            emissive={emissive}
+            emissiveIntensity={emissiveIntensity}
+            {...xrayProps}
+          />
+          <Edges color={xray ? '#38bdf8' : '#475569'} threshold={25} />
+        </RoundedBox>
+        {/* 3 black anti-slip grip tread strips */}
+        {([-0.065, 0, 0.065] as const).map((dx) => (
+          <mesh key={`grip-${dx}`} position={[dx, 0.015, 0]}>
+            <boxGeometry args={[0.026, 0.003, d - 0.06]} />
+            <meshStandardMaterial color="#0f172a" roughness={0.92} {...xrayProps} />
+          </mesh>
+        ))}
+        {/* High-visibility amber safety nosing strip along outer edge */}
+        <mesh position={[outwardSign * ((w - 0.015) / 2 - 0.005), 0.004, 0]}>
+          <boxGeometry args={[0.012, 0.02, d - 0.04]} />
+          <meshStandardMaterial color="#f59e0b" roughness={0.4} {...xrayProps} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
 
 interface ItemProps {
   item: CamperComponent;
@@ -802,7 +899,17 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
   const bedExpanded = useVanStore((s) => s.bedExpanded);
   const tableExpanded = useVanStore((s) => s.tableExpanded);
   const toiletSlidOut = useVanStore((s) => s.toiletSlidOut);
+  const kitchenDoorsOpen = useVanStore((s) => s.kitchenDoorsOpen);
+  const fridgeDoorOpen = useVanStore((s) => s.fridgeDoorOpen);
   const layoutPreset = useVanStore((s) => s.layoutPreset);
+  const frontLoungeConfig = useVanStore((s) => s.frontLoungeConfig);
+  const slidingDoorOpen = useVanStore((s) => s.slidingDoorOpen);
+  const constructionMode = useVanStore((s) => s.constructionMode);
+  const aluFrameFinish = useVanStore((s) => s.aluFrameFinish);
+  const aluFrameReveal = useVanStore((s) => s.aluFrameReveal);
+  const isAlu = constructionMode === 'alu';
+  const showSkin = !isAlu || aluFrameReveal === 'skinned';
+  const aluMeta = ALU_FINISH_META[aluFrameFinish];
   const driveSide = useVanStore((s) => s.driveSide);
   const plyFinish = useVanStore((s) => s.plyFinish);
   const benchPlyFinish = useVanStore((s) => s.benchPlyFinish);
@@ -845,7 +952,7 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
   );
   const taperedSideGeom = useMemo(
     () =>
-      item.visualType === 'bungeeRack'
+      item.visualType === 'bungeeRack' || item.visualType === 'overheadCabinet'
         ? createTaperedCabinetGeometry(w, h - 0.018, upperWallLean, 0.018, inwardSign)
         : null,
     [item.visualType, w, h, upperWallLean, inwardSign],
@@ -956,51 +1063,221 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
         const isGalley = item.visualType === 'galley';
         const lowerCarcassH = h - plinthHeight - SINK_DEPTH;
         const upperCollarH = SINK_DEPTH - 0.04;
+        const skinInset = isAlu ? 0.014 : 0;
+        const frameH = h - 0.04;
         return (
           <>
+            {/* 3030 aluminium T-slot extrusion skeleton with 90° corner brackets & diagonal braces */}
+            {isAlu && (
+              <group position={[0, -0.02, 0]}>
+                <AluProfileFrame
+                  width={w - 0.012}
+                  height={frameH}
+                  depth={d - 0.008}
+                  profile="3030"
+                  finish={aluFrameFinish}
+                  openTop={isGalley}
+                  diagonalBraces
+                  brackets
+                  emissive={emissive}
+                  emissiveIntensity={emissiveIntensity}
+                />
+              </group>
+            )}
             {/* Rear pods step in below the wheel-arch crown. */}
-            {rearPod && (
+            {showSkin && rearPod && (
               <mesh position={[inwardSign * ((w - plinthWidth) / 2 - 0.01), (plinthHeight - h) / 2, 0]}>
-                <boxGeometry args={[plinthWidth, plinthHeight, d - 0.01]} />
+                <boxGeometry args={[plinthWidth - skinInset, plinthHeight, d - 0.01 - skinInset]} />
                 <meshStandardMaterial {...kitchenMat} />
               </mesh>
             )}
-            {isGalley ? (
-              <>
-                {/* Lower solid galley carcass below the 160 mm sink basin */}
-                <mesh
-                  position={[0, -h / 2 + plinthHeight + lowerCarcassH / 2, 0]}
-                  castShadow
-                  receiveShadow
-                >
-                  <boxGeometry args={[w - 0.02, lowerCarcassH, d - 0.01]} />
-                  <meshStandardMaterial {...kitchenMat} />
-                  <Edges color={edgeColor} threshold={20} />
-                </mesh>
-                {/* Upper carcass collar hollowed around the sink basin so the sink has real depth */}
-                <mesh
-                  geometry={createSlabWithHoleGeometry(w - 0.02, d - 0.01, upperCollarH, {
-                    x: sinkLocalX,
-                    z: sinkLocalZ,
-                    w: SINK_INNER_W + 0.014,
-                    d: SINK_INNER_D + 0.014,
-                    r: 0.018,
-                  })}
-                  position={[0, h / 2 - 0.04 - upperCollarH / 2, 0]}
-                  castShadow
-                  receiveShadow
-                >
-                  <meshStandardMaterial {...kitchenMat} />
-                  <Edges color={edgeColor} threshold={20} />
-                </mesh>
-              </>
+            {showSkin && (isGalley ? (
+              kitchenDoorsOpen ? (
+                <>
+                  {/* Hollow 5-sided open-front galley carcass so under-sink jerrycans & pump are visible */}
+                  {(() => {
+                    const wallT = 0.016;
+                    const bodyW = w - 0.02 - skinInset;
+                    const bodyD = d - 0.01 - skinInset;
+                    const bodyY = -h / 2 + plinthHeight + lowerCarcassH / 2;
+                    const bodyH = lowerCarcassH - skinInset * 0.5;
+                    const doorW = bodyD / 2 - 0.01;
+                    const doorH = bodyH - 0.016;
+                    const doorX = inwardSign * (w / 2 - 0.006);
+                    return (
+                      <group name="galley-open-carcass">
+                        {/* Bottom floor */}
+                        <mesh position={[0, -h / 2 + plinthHeight + wallT / 2, 0]} receiveShadow>
+                          <boxGeometry args={[bodyW, wallT, bodyD]} />
+                          <meshStandardMaterial {...kitchenMat} />
+                        </mesh>
+                        {/* Back wall (van-wall side) */}
+                        <mesh position={[-inwardSign * (bodyW / 2 - wallT / 2), bodyY, 0]} receiveShadow>
+                          <boxGeometry args={[wallT, bodyH, bodyD]} />
+                          <meshStandardMaterial {...kitchenMat} />
+                        </mesh>
+                        {/* Left & right end walls */}
+                        {([-1, 1] as const).map((sz) => (
+                          <mesh
+                            key={`galley-end-${sz}`}
+                            position={[0, bodyY, sz * (bodyD / 2 - wallT / 2)]}
+                            castShadow
+                            receiveShadow
+                          >
+                            <boxGeometry args={[bodyW, bodyH, wallT]} />
+                            <meshStandardMaterial {...kitchenMat} />
+                            <Edges color={edgeColor} threshold={20} />
+                          </mesh>
+                        ))}
+                        {/* Two hinged cabinet doors swung open ~95° into the aisle */}
+                        {([-1, 1] as const).map((side) => {
+                          const hingeZ = side * (bodyD / 2 - 0.008);
+                          const dirZ = -side; // door extends from hinge toward center
+                          const rotY = side === -1 ? inwardSign * 1.65 : -inwardSign * 1.65;
+                          return (
+                            <group
+                              key={`galley-door-${side}`}
+                              position={[doorX, bodyY, hingeZ]}
+                              rotation={[0, rotY, 0]}
+                            >
+                              <mesh position={[0, 0, dirZ * (doorW / 2)]} castShadow receiveShadow>
+                                <boxGeometry args={[0.016, doorH, doorW]} />
+                                <meshStandardMaterial {...kitchenMat} />
+                                <Edges color={edgeColor} threshold={20} />
+                              </mesh>
+                              {/* Brushed handle near the meeting edge */}
+                              <mesh position={[inwardSign * 0.015, doorH * 0.34, dirZ * (doorW - 0.06)]}>
+                                <boxGeometry args={[0.014, 0.02, 0.11]} />
+                                <meshStandardMaterial color="#cbd5e1" metalness={0.7} roughness={0.3} />
+                              </mesh>
+                            </group>
+                          );
+                        })}
+                      </group>
+                    );
+                  })()}
+                  {/* Upper carcass collar hollowed around the sink basin */}
+                  <mesh
+                    geometry={createSlabWithHoleGeometry(w - 0.02 - skinInset, d - 0.01 - skinInset, upperCollarH, {
+                      x: sinkLocalX,
+                      z: sinkLocalZ,
+                      w: SINK_INNER_W + 0.014,
+                      d: SINK_INNER_D + 0.014,
+                      r: 0.018,
+                    })}
+                    position={[0, h / 2 - 0.04 - upperCollarH / 2, 0]}
+                    castShadow
+                    receiveShadow
+                  >
+                    <meshStandardMaterial {...kitchenMat} />
+                    <Edges color={edgeColor} threshold={20} />
+                  </mesh>
+                </>
+              ) : (
+                <>
+                  {/* Lower solid galley carcass below the 160 mm sink basin */}
+                  <mesh
+                    position={[0, -h / 2 + plinthHeight + lowerCarcassH / 2, 0]}
+                    castShadow
+                    receiveShadow
+                  >
+                    <boxGeometry args={[w - 0.02 - skinInset, lowerCarcassH - skinInset * 0.5, d - 0.01 - skinInset]} />
+                    <meshStandardMaterial {...kitchenMat} />
+                    <Edges color={edgeColor} threshold={20} />
+                  </mesh>
+                  {/* Upper carcass collar hollowed around the sink basin so the sink has real depth */}
+                  <mesh
+                    geometry={createSlabWithHoleGeometry(w - 0.02 - skinInset, d - 0.01 - skinInset, upperCollarH, {
+                      x: sinkLocalX,
+                      z: sinkLocalZ,
+                      w: SINK_INNER_W + 0.014,
+                      d: SINK_INNER_D + 0.014,
+                      r: 0.018,
+                    })}
+                    position={[0, h / 2 - 0.04 - upperCollarH / 2, 0]}
+                    castShadow
+                    receiveShadow
+                  >
+                    <meshStandardMaterial {...kitchenMat} />
+                    <Edges color={edgeColor} threshold={20} />
+                  </mesh>
+                </>
+              )
+            ) : kitchenDoorsOpen ? (
+              (() => {
+                // Hollow 3-drawer kitchen unit with staggered open drawer boxes
+                const wallT = 0.016;
+                const bodyW = w - 0.02 - skinInset;
+                const bodyH = h - plinthHeight - 0.04 - skinInset;
+                const bodyD = d - 0.01 - skinInset;
+                const bodyY = plinthHeight / 2 - 0.02;
+                const drawerH = (bodyH - 0.05) / 3;
+                const drawerW = bodyW - 0.04;
+                const drawerD = bodyD - 0.04;
+                const slides = [0.24, 0.17, 0.1]; // top, middle, bottom staggered pull-out
+                return (
+                  <group name="storage-pod-open-drawers">
+                    {/* Bottom, back, and side carcass panels */}
+                    <mesh position={[0, bodyY - bodyH / 2 + wallT / 2, 0]} receiveShadow>
+                      <boxGeometry args={[bodyW, wallT, bodyD]} />
+                      <meshStandardMaterial {...kitchenMat} />
+                    </mesh>
+                    <mesh position={[-inwardSign * (bodyW / 2 - wallT / 2), bodyY, 0]} receiveShadow>
+                      <boxGeometry args={[wallT, bodyH, bodyD]} />
+                      <meshStandardMaterial {...kitchenMat} />
+                    </mesh>
+                    {([-1, 1] as const).map((sz) => (
+                      <mesh key={`pod-side-${sz}`} position={[0, bodyY, sz * (bodyD / 2 - wallT / 2)]} castShadow receiveShadow>
+                        <boxGeometry args={[bodyW, bodyH, wallT]} />
+                        <meshStandardMaterial {...kitchenMat} />
+                        <Edges color={edgeColor} threshold={20} />
+                      </mesh>
+                    ))}
+                    {/* 3 open staggered drawer boxes */}
+                    {slides.map((slide, di) => {
+                      const dy = bodyY + bodyH / 2 - 0.02 - drawerH / 2 - di * (drawerH + 0.01);
+                      const boxH = drawerH * 0.72;
+                      return (
+                        <group key={`drawer-${di}`} position={[inwardSign * slide, dy, 0]}>
+                          {/* Drawer bottom */}
+                          <mesh position={[0, -drawerH / 2 + 0.008, 0]} receiveShadow>
+                            <boxGeometry args={[drawerW, 0.012, drawerD]} />
+                            <meshStandardMaterial {...shellMat} />
+                          </mesh>
+                          {/* Drawer sides & back */}
+                          {([-1, 1] as const).map((sz) => (
+                            <mesh key={sz} position={[0, -drawerH / 2 + boxH / 2 + 0.008, sz * (drawerD / 2 - 0.006)]}>
+                              <boxGeometry args={[drawerW, boxH, 0.012]} />
+                              <meshStandardMaterial {...shellMat} />
+                            </mesh>
+                          ))}
+                          <mesh position={[-inwardSign * (drawerW / 2 - 0.006), -drawerH / 2 + boxH / 2 + 0.008, 0]}>
+                            <boxGeometry args={[0.012, boxH, drawerD]} />
+                            <meshStandardMaterial {...shellMat} />
+                          </mesh>
+                          {/* Drawer front face + brushed pull */}
+                          <mesh position={[inwardSign * (drawerW / 2 + 0.006), 0, 0]} castShadow>
+                            <boxGeometry args={[0.016, drawerH - 0.006, bodyD - 0.012]} />
+                            <meshStandardMaterial {...kitchenMat} />
+                            <Edges color={edgeColor} threshold={20} />
+                          </mesh>
+                          <mesh position={[inwardSign * (drawerW / 2 + 0.02), drawerH * 0.18, 0]}>
+                            <boxGeometry args={[0.014, 0.018, 0.13]} />
+                            <meshStandardMaterial color="#cbd5e1" metalness={0.7} roughness={0.3} />
+                          </mesh>
+                        </group>
+                      );
+                    })}
+                  </group>
+                );
+              })()
             ) : (
               <mesh position={[0, plinthHeight / 2 - 0.02, 0]} castShadow receiveShadow>
-                <boxGeometry args={[w - 0.02, h - plinthHeight - 0.04, d - 0.01]} />
+                <boxGeometry args={[w - 0.02 - skinInset, h - plinthHeight - 0.04 - skinInset, d - 0.01 - skinInset]} />
                 <meshStandardMaterial {...kitchenMat} />
                 <Edges color={edgeColor} threshold={20} />
               </mesh>
-            )}
+            ))}
             {/* Butcher-block oak / laminate countertop (skipped when merged into one-piece run) */}
             {!hideWorktop && (
               <mesh
@@ -1024,12 +1301,13 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
                 <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
               </mesh>
             )}
-            {[-0.25, 0.05, 0.32].map((offset) => (
-              <mesh key={offset} position={[inwardSign * (w / 2 - 0.003), 0.15, item.visualType === 'storagePod' ? offset * d / 0.88 : offset]}>
-                <boxGeometry args={[0.015, 0.02, 0.14]} />
-                <meshStandardMaterial color="#cbd5e1" metalness={0.7} roughness={0.3} />
-              </mesh>
-            ))}
+            {!kitchenDoorsOpen &&
+              [-0.25, 0.05, 0.32].map((offset) => (
+                <mesh key={offset} position={[inwardSign * (w / 2 - 0.003), 0.15, item.visualType === 'storagePod' ? offset * d / 0.88 : offset]}>
+                  <boxGeometry args={[0.015, 0.02, 0.14]} />
+                  <meshStandardMaterial color="#cbd5e1" metalness={0.7} roughness={0.3} />
+                </mesh>
+              ))}
           </>
         );
       })()}
@@ -1070,71 +1348,262 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
       )}
 
       {item.visualType === 'fridge' && (
-        <>
-          {/* Main fridge body */}
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={[w, h, d]} />
-            <meshStandardMaterial
-              color={item.color}
-              roughness={0.4}
-              metalness={0.35}
-              emissive={emissive}
-              emissiveIntensity={emissiveIntensity}
-            />
-            <Edges color={edgeColor} threshold={20} />
-          </mesh>
-          {/* Door front panel facing the central aisle */}
-          <mesh position={[inwardSign * (w / 2 + 0.006), 0, 0]}>
-            <boxGeometry args={[0.014, h - 0.04, d - 0.04]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.3} metalness={0.5} />
-          </mesh>
-          {/* Brushed handle */}
-          <mesh position={[inwardSign * (w / 2 + 0.02), h * 0.12, -d * 0.36]}>
-            <boxGeometry args={[0.015, 0.22, 0.02]} />
-            <meshStandardMaterial color="#e2e8f0" roughness={0.25} metalness={0.85} />
-          </mesh>
-        </>
+        fridgeDoorOpen ? (() => {
+          const ins = 0.036;
+          const doorW = d - 0.04;
+          const doorH = h - 0.04;
+          const linerMat = { color: '#f1f5f9', roughness: 0.35, emissive: '#bae6fd', emissiveIntensity: 0.22 };
+          return (
+            <group name="fridge-open">
+              {/* Hollow insulated outer walls + white interior cavity */}
+              <mesh position={[0, h / 2 - ins / 2, 0]} castShadow>
+                <boxGeometry args={[w, ins, d]} />
+                <meshStandardMaterial color={item.color} roughness={0.4} metalness={0.35} />
+              </mesh>
+              <mesh position={[0, -h / 2 + ins / 2, 0]} castShadow>
+                <boxGeometry args={[w, ins, d]} />
+                <meshStandardMaterial color={item.color} roughness={0.4} metalness={0.35} />
+              </mesh>
+              <mesh position={[-inwardSign * (w / 2 - ins / 2), 0, 0]} castShadow>
+                <boxGeometry args={[ins, h, d]} />
+                <meshStandardMaterial color={item.color} roughness={0.4} metalness={0.35} />
+              </mesh>
+              {([-1, 1] as const).map((sz) => (
+                <mesh key={`f-side-${sz}`} position={[0, 0, sz * (d / 2 - ins / 2)]} castShadow>
+                  <boxGeometry args={[w, h, ins]} />
+                  <meshStandardMaterial color={item.color} roughness={0.4} metalness={0.35} />
+                </mesh>
+              ))}
+              {/* White illuminated inner back & side liner */}
+              <mesh position={[-inwardSign * (w / 2 - ins - 0.004), 0, 0]}>
+                <boxGeometry args={[0.008, h - ins * 2, d - ins * 2]} />
+                <meshStandardMaterial {...linerMat} />
+              </mesh>
+              {/* Upper freezer compartment shelf + 2 glass/wire shelves + crisper bin */}
+              {[h * 0.24, 0.02, -h * 0.22].map((sy, si) => (
+                <mesh key={`f-shelf-${si}`} position={[0, sy, 0]}>
+                  <boxGeometry args={[w - ins * 2 - 0.02, 0.008, d - ins * 2 - 0.01]} />
+                  <meshStandardMaterial
+                    color={si === 0 ? '#e2e8f0' : '#cbd5e1'}
+                    transparent={si > 0}
+                    opacity={si > 0 ? 0.65 : 1}
+                    roughness={0.2}
+                    metalness={0.2}
+                  />
+                </mesh>
+              ))}
+              <mesh position={[0, -h / 2 + ins + 0.065, 0]}>
+                <boxGeometry args={[w - ins * 2 - 0.04, 0.12, d - ins * 2 - 0.03]} />
+                <meshStandardMaterial color="#e0f2fe" transparent opacity={0.45} roughness={0.25} />
+              </mesh>
+              {/* Hinged fridge door swung open ~100° with inner bottle racks & handle */}
+              <group position={[inwardSign * (w / 2 + 0.006), 0, doorW / 2]} rotation={[0, -inwardSign * 1.75, 0]}>
+                <mesh position={[0, 0, -doorW / 2]} castShadow>
+                  <boxGeometry args={[0.024, doorH, doorW]} />
+                  <meshStandardMaterial color="#1e293b" roughness={0.3} metalness={0.5} />
+                  <Edges color={edgeColor} threshold={20} />
+                </mesh>
+                {/* Brushed exterior handle */}
+                <mesh position={[inwardSign * 0.02, h * 0.12, -doorW + 0.05]}>
+                  <boxGeometry args={[0.015, 0.22, 0.02]} />
+                  <meshStandardMaterial color="#e2e8f0" roughness={0.25} metalness={0.85} />
+                </mesh>
+                {/* 2 inner door bottle balconies */}
+                {[-0.14, 0.1].map((ry, ri) => (
+                  <mesh key={`rack-${ri}`} position={[-inwardSign * 0.038, ry, -doorW / 2]}>
+                    <boxGeometry args={[0.055, 0.05, doorW - 0.05]} />
+                    <meshStandardMaterial color="#e0f2fe" transparent opacity={0.55} roughness={0.2} />
+                  </mesh>
+                ))}
+              </group>
+            </group>
+          );
+        })() : (
+          <>
+            {/* Main fridge body */}
+            <mesh castShadow receiveShadow>
+              <boxGeometry args={[w, h, d]} />
+              <meshStandardMaterial
+                color={item.color}
+                roughness={0.4}
+                metalness={0.35}
+                emissive={emissive}
+                emissiveIntensity={emissiveIntensity}
+              />
+              <Edges color={edgeColor} threshold={20} />
+            </mesh>
+            {/* Door front panel facing the central aisle */}
+            <mesh position={[inwardSign * (w / 2 + 0.006), 0, 0]}>
+              <boxGeometry args={[0.014, h - 0.04, d - 0.04]} />
+              <meshStandardMaterial color="#1e293b" roughness={0.3} metalness={0.5} />
+            </mesh>
+            {/* Brushed handle */}
+            <mesh position={[inwardSign * (w / 2 + 0.02), h * 0.12, -d * 0.36]}>
+              <boxGeometry args={[0.015, 0.22, 0.02]} />
+              <meshStandardMaterial color="#e2e8f0" roughness={0.25} metalness={0.85} />
+            </mesh>
+          </>
+        )
       )}
 
-      {item.visualType === 'fridgeUnit' && (
-        <>
-          {/* Cabinet carcass, same finish as the galley */}
-          <mesh position={[0, -0.02, 0]} castShadow receiveShadow>
-            <boxGeometry args={[w - 0.02, h - 0.04, d - 0.01]} />
-            <meshStandardMaterial {...kitchenMat} />
-            <Edges color={edgeColor} threshold={20} />
-          </mesh>
-          {/* Continuous worktop matching the galley (skipped when merged into one-piece run) */}
-          {!hideWorktop && (
-            <mesh position={[0, h / 2 - 0.02, 0]} castShadow={!itemXray} receiveShadow={!itemXray}>
-              <boxGeometry args={[w, 0.04, d]} />
-              <meshStandardMaterial {...worktopMat} />
-              <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
-            </mesh>
-          )}
-          {/* LIKEEM 59L fridge door (630 mm tall) set into upper bay of the 880 mm cabinet */}
-          <mesh position={[inwardSign * (w / 2 + 0.004), h / 2 - 0.055 - 0.315, 0]}>
-            <boxGeometry args={[0.012, 0.63, Math.min(0.47, d - 0.03)]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.3} metalness={0.5} />
-          </mesh>
-          {/* Vertical handle */}
-          <mesh position={[inwardSign * (w / 2 + 0.02), h / 2 - 0.28, -Math.min(0.47, d - 0.03) * 0.38]}>
-            <boxGeometry args={[0.015, 0.22, 0.02]} />
-            <meshStandardMaterial color="#e2e8f0" roughness={0.25} metalness={0.85} />
-          </mesh>
-          {/* Lower under-fridge storage drawer front (fills remaining ~195 mm below the 630 mm fridge) */}
-          <mesh position={[inwardSign * (w / 2 + 0.004), -h / 2 + 0.105, 0]}>
-            <boxGeometry args={[0.012, 0.17, d - 0.05]} />
-            <meshStandardMaterial {...kitchenMat} />
-            <Edges color={edgeColor} threshold={20} />
-          </mesh>
-          {/* Lower drawer pull */}
-          <mesh position={[inwardSign * (w / 2 + 0.016), -h / 2 + 0.135, 0]}>
-            <boxGeometry args={[0.012, 0.018, 0.14]} />
-            <meshStandardMaterial color="#cbd5e1" metalness={0.7} roughness={0.3} />
-          </mesh>
-        </>
-      )}
+      {item.visualType === 'fridgeUnit' && (() => {
+        const fridgeH = 0.63;
+        const fridgeW = Math.min(0.47, d - 0.03);
+        const fridgeY = h / 2 - 0.055 - fridgeH / 2;
+        const linerMat = { color: '#f1f5f9', roughness: 0.35, emissive: '#bae6fd', emissiveIntensity: 0.22 };
+        const wallT = 0.016;
+        const bodyW = isAlu ? w - 0.034 : w - 0.02;
+        const bodyH = isAlu ? h - 0.054 : h - 0.04;
+        const bodyD = isAlu ? d - 0.024 : d - 0.01;
+        return (
+          <>
+            {/* 3030 aluminium extrusion housing with dedicated fridge shelf rails */}
+            {isAlu && (
+              <group position={[0, -0.02, 0]}>
+                <AluProfileFrame
+                  width={w - 0.012}
+                  height={h - 0.04}
+                  depth={d - 0.008}
+                  profile="3030"
+                  finish={aluFrameFinish}
+                  baysZ={1}
+                  shelfYs={[-(h - 0.04) / 2 + 0.2]}
+                  diagonalBraces
+                  brackets
+                  emissive={emissive}
+                  emissiveIntensity={emissiveIntensity}
+                />
+              </group>
+            )}
+            {/* Cabinet carcass — hollow when fridge or lower drawer is open */}
+            {showSkin && (fridgeDoorOpen || kitchenDoorsOpen ? (
+              <group name="fridge-unit-open-carcass">
+                <mesh position={[0, -0.02 - bodyH / 2 + wallT / 2, 0]} receiveShadow>
+                  <boxGeometry args={[bodyW, wallT, bodyD]} />
+                  <meshStandardMaterial {...kitchenMat} />
+                </mesh>
+                <mesh position={[-inwardSign * (bodyW / 2 - wallT / 2), -0.02, 0]} receiveShadow>
+                  <boxGeometry args={[wallT, bodyH, bodyD]} />
+                  <meshStandardMaterial {...kitchenMat} />
+                </mesh>
+                {([-1, 1] as const).map((sz) => (
+                  <mesh key={`fu-side-${sz}`} position={[0, -0.02, sz * (bodyD / 2 - wallT / 2)]} castShadow receiveShadow>
+                    <boxGeometry args={[bodyW, bodyH, wallT]} />
+                    <meshStandardMaterial {...kitchenMat} />
+                    <Edges color={edgeColor} threshold={20} />
+                  </mesh>
+                ))}
+                {/* Shelf supporting the LIKEEM 59L fridge above the lower drawer */}
+                <mesh position={[0, fridgeY - fridgeH / 2 - wallT / 2, 0]}>
+                  <boxGeometry args={[bodyW, wallT, bodyD]} />
+                  <meshStandardMaterial {...kitchenMat} />
+                </mesh>
+              </group>
+            ) : (
+              <mesh position={[0, -0.02, 0]} castShadow receiveShadow>
+                <boxGeometry args={[bodyW, bodyH, bodyD]} />
+                <meshStandardMaterial {...kitchenMat} />
+                <Edges color={edgeColor} threshold={20} />
+              </mesh>
+            ))}
+            {/* Continuous worktop matching the galley (skipped when merged into one-piece run) */}
+            {!hideWorktop && (
+              <mesh position={[0, h / 2 - 0.02, 0]} castShadow={!itemXray} receiveShadow={!itemXray}>
+                <boxGeometry args={[w, 0.04, d]} />
+                <meshStandardMaterial {...worktopMat} />
+                <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
+              </mesh>
+            )}
+            {/* LIKEEM 59L fridge interior + door (closed or swung open ~100°) */}
+            {fridgeDoorOpen ? (
+              <group name="built-in-fridge-open">
+                {/* Illuminated white interior cavity inside the fridge bay */}
+                <mesh position={[-inwardSign * (bodyW / 2 - 0.04), fridgeY, 0]}>
+                  <boxGeometry args={[0.01, fridgeH - 0.05, fridgeW - 0.05]} />
+                  <meshStandardMaterial {...linerMat} />
+                </mesh>
+                {([-1, 1] as const).map((sz) => (
+                  <mesh key={`fi-side-${sz}`} position={[0, fridgeY, sz * (fridgeW / 2 - 0.025)]}>
+                    <boxGeometry args={[bodyW - 0.06, fridgeH - 0.05, 0.01]} />
+                    <meshStandardMaterial {...linerMat} />
+                  </mesh>
+                ))}
+                {/* Freezer tray + 2 glass shelves + crisper drawer */}
+                {[fridgeY + 0.16, fridgeY + 0.01, fridgeY - 0.13].map((sy, si) => (
+                  <mesh key={`fi-shelf-${si}`} position={[0, sy, 0]}>
+                    <boxGeometry args={[bodyW - 0.09, 0.008, fridgeW - 0.06]} />
+                    <meshStandardMaterial
+                      color={si === 0 ? '#e2e8f0' : '#cbd5e1'}
+                      transparent={si > 0}
+                      opacity={si > 0 ? 0.65 : 1}
+                      roughness={0.2}
+                    />
+                  </mesh>
+                ))}
+                <mesh position={[0, fridgeY - fridgeH / 2 + 0.075, 0]}>
+                  <boxGeometry args={[bodyW - 0.11, 0.11, fridgeW - 0.07]} />
+                  <meshStandardMaterial color="#e0f2fe" transparent opacity={0.45} roughness={0.25} />
+                </mesh>
+                {/* Swung fridge door with handle + inner bottle racks */}
+                <group position={[inwardSign * (w / 2 + 0.004), fridgeY, fridgeW / 2]} rotation={[0, -inwardSign * 1.75, 0]}>
+                  <mesh position={[0, 0, -fridgeW / 2]} castShadow>
+                    <boxGeometry args={[0.022, fridgeH, fridgeW]} />
+                    <meshStandardMaterial color="#1e293b" roughness={0.3} metalness={0.5} />
+                    <Edges color={edgeColor} threshold={20} />
+                  </mesh>
+                  <mesh position={[inwardSign * 0.02, 0.08, -fridgeW + 0.05]}>
+                    <boxGeometry args={[0.015, 0.22, 0.02]} />
+                    <meshStandardMaterial color="#e2e8f0" roughness={0.25} metalness={0.85} />
+                  </mesh>
+                  {[-0.14, 0.1].map((ry, ri) => (
+                    <mesh key={`fu-rack-${ri}`} position={[-inwardSign * 0.036, ry, -fridgeW / 2]}>
+                      <boxGeometry args={[0.05, 0.048, fridgeW - 0.05]} />
+                      <meshStandardMaterial color="#e0f2fe" transparent opacity={0.55} roughness={0.2} />
+                    </mesh>
+                  ))}
+                </group>
+              </group>
+            ) : (
+              <>
+                <mesh position={[inwardSign * (w / 2 + 0.004), fridgeY, 0]}>
+                  <boxGeometry args={[0.012, fridgeH, fridgeW]} />
+                  <meshStandardMaterial color="#1e293b" roughness={0.3} metalness={0.5} />
+                </mesh>
+                <mesh position={[inwardSign * (w / 2 + 0.02), h / 2 - 0.28, -fridgeW * 0.38]}>
+                  <boxGeometry args={[0.015, 0.22, 0.02]} />
+                  <meshStandardMaterial color="#e2e8f0" roughness={0.25} metalness={0.85} />
+                </mesh>
+              </>
+            )}
+            {/* Lower under-fridge storage drawer (slides out when kitchenDoorsOpen is active) */}
+            <group position={[kitchenDoorsOpen ? inwardSign * 0.2 : 0, -h / 2 + 0.105, 0]}>
+              {kitchenDoorsOpen && (
+                <>
+                  <mesh position={[0, -0.06, 0]}>
+                    <boxGeometry args={[bodyW - 0.04, 0.012, d - 0.07]} />
+                    <meshStandardMaterial {...shellMat} />
+                  </mesh>
+                  {([-1, 1] as const).map((sz) => (
+                    <mesh key={`ld-s-${sz}`} position={[0, -0.01, sz * ((d - 0.07) / 2 - 0.006)]}>
+                      <boxGeometry args={[bodyW - 0.04, 0.1, 0.012]} />
+                      <meshStandardMaterial {...shellMat} />
+                    </mesh>
+                  ))}
+                </>
+              )}
+              <mesh position={[inwardSign * (w / 2 + 0.004), 0, 0]} castShadow>
+                <boxGeometry args={[0.014, 0.17, d - 0.05]} />
+                <meshStandardMaterial {...kitchenMat} />
+                <Edges color={edgeColor} threshold={20} />
+              </mesh>
+              <mesh position={[inwardSign * (w / 2 + 0.016), 0.03, 0]}>
+                <boxGeometry args={[0.012, 0.018, 0.14]} />
+                <meshStandardMaterial color="#cbd5e1" metalness={0.7} roughness={0.3} />
+              </mesh>
+            </group>
+          </>
+        );
+      })()}
 
       {item.visualType === 'electrical' && (
         <>
@@ -1277,13 +1746,80 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
 
       {item.visualType === 'overheadCabinet' && taperedCarcassGeom && (
         <>
-          {/* Tapered marine-ply carcass following the angled upper wall */}
-          <mesh geometry={taperedCarcassGeom} castShadow receiveShadow>
-            <meshStandardMaterial {...shellMat} />
-            <Edges color={edgeColor} threshold={20} />
-          </mesh>
-          {/* 4-door extended locker (front-lounge 1,925 mm) vs standard 2-door */}
-          {d > 1.6 ? (
+          {/* Lightweight 2020 aluminium T-slot locker skeleton */}
+          {isAlu && (
+            <AluProfileFrame
+              width={w - 0.008}
+              height={h - 0.008}
+              depth={d - 0.006}
+              profile="2020"
+              finish={aluFrameFinish}
+              diagonalBraces={false}
+              brackets
+              emissive={emissive}
+              emissiveIntensity={emissiveIntensity}
+            />
+          )}
+          {showSkin && (kitchenDoorsOpen && taperedSideGeom ? (() => {
+            const bottomW = w + upperWallLean;
+            const bottomX = -inwardSign * (upperWallLean / 2);
+            const backSlope = inwardSign * Math.atan2(upperWallLean, h);
+            const backLen = Math.hypot(upperWallLean, h - panel);
+            const backMidX = -inwardSign * (w / 2 + upperWallLean / 2 - panel / 2);
+            const doorW = d / 2 - 0.012;
+            const doorH = h - 0.016;
+            return (
+              <group name="overhead-cabinet-open">
+                {/* Bottom shelf, top cap, and angled back panel */}
+                <mesh position={[bottomX, -h / 2 + panel / 2, 0]} castShadow receiveShadow>
+                  <boxGeometry args={[bottomW, panel, d]} />
+                  <meshStandardMaterial {...shellMat} />
+                  <Edges color={edgeColor} threshold={20} />
+                </mesh>
+                <mesh position={[0, h / 2 - panel / 2, 0]} castShadow receiveShadow>
+                  <boxGeometry args={[w, panel, d]} />
+                  <meshStandardMaterial {...shellMat} />
+                  <Edges color={edgeColor} threshold={20} />
+                </mesh>
+                <mesh position={[backMidX, 0, 0]} rotation={[0, 0, backSlope]}>
+                  <boxGeometry args={[panel, backLen, d]} />
+                  <meshStandardMaterial {...shellMat} />
+                </mesh>
+                {/* Tapered end panels & center divider */}
+                {([-d / 2 + panel / 2, 0, d / 2 - panel / 2] as const).map((ez, ei) => (
+                  <mesh key={`oh-div-${ei}`} geometry={taperedSideGeom} position={[0, panel / 2, ez]} castShadow>
+                    <meshStandardMaterial {...shellMat} />
+                    <Edges color={edgeColor} threshold={20} />
+                  </mesh>
+                ))}
+                {/* 2 top-hinged strut doors swung upward ~83° */}
+                {([-d / 4, d / 4] as const).map((dz, di) => (
+                  <group
+                    key={`oh-door-${di}`}
+                    position={[inwardSign * (w / 2), h / 2 - 0.008, dz]}
+                    rotation={[0, 0, inwardSign * 1.45]}
+                  >
+                    <mesh position={[0, -doorH / 2, 0]} castShadow>
+                      <boxGeometry args={[0.015, doorH, doorW]} />
+                      <meshStandardMaterial {...shellMat} />
+                      <Edges color={edgeColor} threshold={20} />
+                    </mesh>
+                    <mesh position={[inwardSign * 0.012, -doorH * 0.78, 0]}>
+                      <boxGeometry args={[0.012, 0.024, 0.09]} />
+                      <meshStandardMaterial color="#64748b" metalness={0.6} roughness={0.3} />
+                    </mesh>
+                  </group>
+                ))}
+              </group>
+            );
+          })() : (
+            <mesh geometry={taperedCarcassGeom} castShadow receiveShadow>
+              <meshStandardMaterial {...shellMat} />
+              <Edges color={edgeColor} threshold={20} />
+            </mesh>
+          ))}
+          {/* Closed locker latches */}
+          {!kitchenDoorsOpen && (d > 1.6 ? (
             <>
               {[-0.25, 0, 0.25].map((f) => (
                 <mesh key={`seam-${f}`} position={[inwardSign * (w / 2 + 0.002), 0, f * d]}>
@@ -1305,7 +1841,7 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
                 <meshStandardMaterial color="#64748b" metalness={0.6} roughness={0.3} />
               </mesh>
             ))
-          )}
+          ))}
         </>
       )}
 
@@ -1334,80 +1870,385 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
           outerTop = ceilingUndersideAt(cx + outerXAt(outerTop)) - cy - floorY - 0.002;
         }
         const steps = 14;
-        const shape = new THREE.Shape();
-        if (inwardSign === 1) {
-          shape.moveTo(outerPlinthX, yBot);
-          shape.lineTo(aisleX, yBot);
-          shape.lineTo(aisleX, aisleTop);
-          shape.lineTo(outerXAt(outerTop), outerTop);
-          for (let i = steps - 1; i >= 0; i--) {
-            const ly = plinthTopLocalY + ((outerTop - plinthTopLocalY) * i) / steps;
-            shape.lineTo(outerXAt(ly), ly);
-          }
-          shape.lineTo(outerPlinthX, plinthTopLocalY);
-        } else {
-          shape.moveTo(aisleX, yBot);
-          shape.lineTo(outerPlinthX, yBot);
-          shape.lineTo(outerPlinthX, plinthTopLocalY);
-          for (let i = 0; i <= steps; i++) {
-            const ly = plinthTopLocalY + ((outerTop - plinthTopLocalY) * i) / steps;
-            shape.lineTo(outerXAt(ly), ly);
-          }
-          shape.lineTo(aisleX, aisleTop);
-        }
-        shape.closePath();
 
-        const geom = new THREE.ExtrudeGeometry(shape, {
-          depth: d - 0.008,
-          bevelEnabled: false,
-        });
-        geom.translate(0, 0, -(d - 0.008) / 2);
-        geom.computeVertexNormals();
+        const hasFridgeBay =
+          layoutPreset === 'front-lounge' &&
+          frontLoungeConfig.kitchenStyle === 'compact-tower';
 
-        const upperDoorH = Math.max(0.5, aisleTop - yBot - 0.43);
-        const upperDoorY = yBot + 0.4 + upperDoorH / 2;
         const lowerDoorH = 0.36;
         const lowerDoorY = yBot + 0.02 + lowerDoorH / 2;
         const doorX = aisleX + inwardSign * 0.005;
+        const cheekT = 0.016;
+        const shelfT = 0.016;
+        const backT = 0.014;
+        const frontPanelT = 0.015;
+        const frontPanelX = aisleX - inwardSign * (frontPanelT / 2);
+        const cordX = aisleX + inwardSign * 0.005;
+
+        /** Builds a contoured ply lower plinth from yBot up to topY (clears wheel arch). */
+        const buildLowerPlinthGeom = (topY: number) => {
+          const s = new THREE.Shape();
+          if (inwardSign === 1) {
+            s.moveTo(outerPlinthX, yBot);
+            s.lineTo(aisleX, yBot);
+            s.lineTo(aisleX, topY);
+            s.lineTo(outerXAt(topY), topY);
+            s.lineTo(outerXAt(plinthTopLocalY), plinthTopLocalY);
+            s.lineTo(outerPlinthX, plinthTopLocalY);
+          } else {
+            s.moveTo(aisleX, yBot);
+            s.lineTo(outerPlinthX, yBot);
+            s.lineTo(outerPlinthX, plinthTopLocalY);
+            s.lineTo(outerXAt(plinthTopLocalY), plinthTopLocalY);
+            s.lineTo(outerXAt(topY), topY);
+            s.lineTo(aisleX, topY);
+          }
+          s.closePath();
+          const g = new THREE.ExtrudeGeometry(s, {
+            depth: d - 0.008,
+            bevelEnabled: false,
+          });
+          g.translate(0, 0, -(d - 0.008) / 2);
+          g.computeVertexNormals();
+          return g;
+        };
+
+        /** Renders open contoured shelves with dividers, rounded-rectangle front cutouts, and bungee cords. */
+        const renderBungeeShelves = (secBotY: number, bayCount: number) => {
+          const openH = Math.max(0.3, aisleTop - secBotY);
+          // Contoured side cheek shape from secBotY up to ceiling
+          const cheekShape = new THREE.Shape();
+          if (inwardSign === 1) {
+            cheekShape.moveTo(outerXAt(secBotY), secBotY);
+            cheekShape.lineTo(aisleX, secBotY);
+            cheekShape.lineTo(aisleX, aisleTop);
+            cheekShape.lineTo(outerXAt(outerTop), outerTop);
+            for (let i = steps - 1; i >= 0; i--) {
+              const ly = secBotY + ((outerTop - secBotY) * i) / steps;
+              cheekShape.lineTo(outerXAt(ly), ly);
+            }
+          } else {
+            cheekShape.moveTo(aisleX, secBotY);
+            cheekShape.lineTo(outerXAt(secBotY), secBotY);
+            for (let i = 1; i <= steps; i++) {
+              const ly = secBotY + ((outerTop - secBotY) * i) / steps;
+              cheekShape.lineTo(outerXAt(ly), ly);
+            }
+            cheekShape.lineTo(aisleX, aisleTop);
+          }
+          cheekShape.closePath();
+          const cheekGeom = new THREE.ExtrudeGeometry(cheekShape, {
+            depth: cheekT,
+            bevelEnabled: false,
+          });
+          cheekGeom.translate(0, 0, -cheekT / 2);
+          cheekGeom.computeVertexNormals();
+
+          // Contoured thin back panel hugging the tapered van wall
+          const backShape = new THREE.Shape();
+          for (let i = 0; i <= steps; i++) {
+            const ly = secBotY + ((outerTop - secBotY) * i) / steps;
+            const bx = outerXAt(ly);
+            if (i === 0) backShape.moveTo(bx, ly);
+            else backShape.lineTo(bx, ly);
+          }
+          for (let i = steps; i >= 0; i--) {
+            const ly = secBotY + ((outerTop - secBotY) * i) / steps;
+            backShape.lineTo(outerXAt(ly) + inwardSign * backT, ly);
+          }
+          backShape.closePath();
+          const backGeom = new THREE.ExtrudeGeometry(backShape, {
+            depth: d - 2 * cheekT - 0.004,
+            bevelEnabled: false,
+          });
+          backGeom.translate(0, 0, -(d - 2 * cheekT - 0.004) / 2);
+          backGeom.computeVertexNormals();
+
+          // Top cap spanning from outerTop to aisleTop
+          const topX0 = outerXAt(outerTop);
+          const topDx = aisleX - topX0;
+          const topDy = aisleTop - outerTop;
+          const topLen = Math.hypot(topDx, topDy);
+          const topAngle = Math.atan2(topDy, topDx);
+
+          // Horizontal shelf dividers (bottom shelf + internal dividers)
+          const dividerYs: number[] = [];
+          for (let i = 0; i < bayCount; i++) {
+            dividerYs.push(secBotY + (openH * i) / bayCount);
+          }
+          const bayH = openH / bayCount;
+          const innerD = d - 2 * cheekT - 0.004;
+
+          // Front ply panel with rounded-rectangle cutouts (matching the bungee cabinets above the sofa)
+          const faceD = d - 0.008;
+          const sideLip = 0.045;
+          const bottomLip = 0.065; // retaining lip above each shelf divider
+          const topLip = 0.032;
+          const holeW = Math.max(0.14, faceD - sideLip * 2);
+          const holeH = Math.max(0.12, bayH - shelfT - bottomLip - topLip);
+          const holeR = Math.min(0.045, holeW * 0.25, holeH * 0.25);
+          const bayHoles = Array.from({ length: bayCount }, (_, bi) => {
+            const bayBot = secBotY + bi * bayH + shelfT;
+            return {
+              bi,
+              centerY: bayBot + bottomLip + holeH / 2,
+            };
+          });
+
+          const frontShape = new THREE.Shape();
+          const hd = faceD / 2;
+          frontShape.moveTo(-hd, secBotY);
+          frontShape.lineTo(hd, secBotY);
+          frontShape.lineTo(hd, aisleTop);
+          frontShape.lineTo(-hd, aisleTop);
+          frontShape.closePath();
+
+          const hw = holeW / 2;
+          const hhh = holeH / 2;
+          for (const bh of bayHoles) {
+            const p = new THREE.Path();
+            const cyH = bh.centerY;
+            p.moveTo(-hw + holeR, cyH - hhh);
+            p.lineTo(hw - holeR, cyH - hhh);
+            p.quadraticCurveTo(hw, cyH - hhh, hw, cyH - hhh + holeR);
+            p.lineTo(hw, cyH + hhh - holeR);
+            p.quadraticCurveTo(hw, cyH + hhh, hw - holeR, cyH + hhh);
+            p.lineTo(-hw + holeR, cyH + hhh);
+            p.quadraticCurveTo(-hw, cyH + hhh, -hw, cyH + hhh - holeR);
+            p.lineTo(-hw, cyH - hhh + holeR);
+            p.quadraticCurveTo(-hw, cyH - hhh, -hw + holeR, cyH - hhh);
+            frontShape.holes.push(p);
+          }
+          const frontGeom = new THREE.ExtrudeGeometry(frontShape, {
+            depth: frontPanelT,
+            bevelEnabled: false,
+            curveSegments: 10,
+          });
+          frontGeom.rotateY(Math.PI / 2);
+          frontGeom.translate(-frontPanelT / 2, 0, 0);
+          frontGeom.computeVertexNormals();
+
+          return (
+            <group name="wardrobe-bungee-shelves">
+              {/* Contoured left & right side cheeks */}
+              {([-1, 1] as const).map((sz) => (
+                <mesh
+                  key={`shelf-cheek-${sz}`}
+                  geometry={cheekGeom}
+                  position={[0, 0, sz * (d / 2 - cheekT / 2 - 0.004)]}
+                  castShadow={!itemXray}
+                  receiveShadow={!itemXray}
+                >
+                  <meshStandardMaterial {...shellMat} />
+                  <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
+                </mesh>
+              ))}
+              {/* Contoured back panel following tapered upper wall */}
+              <mesh geometry={backGeom} castShadow={!itemXray} receiveShadow={!itemXray}>
+                <meshStandardMaterial {...shellMat} />
+              </mesh>
+              {/* Contoured ceiling cap */}
+              <mesh
+                position={[(topX0 + aisleX) / 2, (outerTop + aisleTop) / 2 - shelfT / 2, 0]}
+                rotation={[0, 0, topAngle]}
+                castShadow={!itemXray}
+                receiveShadow={!itemXray}
+              >
+                <boxGeometry args={[topLen, shelfT, innerD]} />
+                <meshStandardMaterial {...shellMat} />
+                <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
+              </mesh>
+              {/* Horizontal shelf dividers fitted to the tapered wall */}
+              {dividerYs.map((sy, idx) => {
+                const ox = outerXAt(sy) + inwardSign * backT;
+                const innerAisleX = aisleX - inwardSign * frontPanelT;
+                const sw = Math.max(0.12, Math.abs(innerAisleX - ox));
+                const sx = (ox + innerAisleX) / 2;
+                return (
+                  <mesh
+                    key={`shelf-div-${idx}`}
+                    position={[sx, sy + shelfT / 2, 0]}
+                    castShadow={!itemXray}
+                    receiveShadow={!itemXray}
+                  >
+                    <boxGeometry args={[sw, shelfT, innerD]} />
+                    <meshStandardMaterial {...shellMat} />
+                    <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
+                  </mesh>
+                );
+              })}
+              {/* Ply front frame with rounded-rectangle cutouts */}
+              <mesh
+                geometry={frontGeom}
+                position={[frontPanelX, 0, 0]}
+                castShadow={!itemXray}
+                receiveShadow={!itemXray}
+              >
+                <meshStandardMaterial {...shellMat} />
+                <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
+              </mesh>
+              {/* Taut black bungee cords & grommet tie-off caps across each rounded cutout */}
+              {!itemXray &&
+                bayHoles.map(({ bi, centerY }) => {
+                  const cordYs = [centerY - holeH * 0.28, centerY, centerY + holeH * 0.28];
+                  return cordYs.map((cordY, ci) => (
+                    <group key={`wardrobe-cord-${bi}-${ci}`} position={[cordX, cordY, 0]}>
+                      <mesh rotation={[Math.PI / 2, 0, 0]}>
+                        <cylinderGeometry args={[0.005, 0.005, holeW + 0.036, 10]} />
+                        <meshStandardMaterial color="#14181f" roughness={0.85} />
+                      </mesh>
+                      {([-1, 1] as const).map((sz) => (
+                        <mesh
+                          key={sz}
+                          position={[-inwardSign * 0.002, 0, sz * (holeW / 2 + 0.02)]}
+                          rotation={[0, 0, Math.PI / 2]}
+                        >
+                          <cylinderGeometry args={[0.01, 0.01, 0.008, 12]} />
+                          <meshStandardMaterial color="#334155" roughness={0.4} metalness={0.6} />
+                        </mesh>
+                      ))}
+                    </group>
+                  ));
+                })}
+            </group>
+          );
+        };
+
+        if (hasFridgeBay) {
+          // Open waist-height bay (y = 0.40..1.06 m) for the LIKEEM 59L fridge,
+          // ventilated lower water-heater plinth, and open upper bungee-cord shelves.
+          const bayBotY = yBot + 0.405;
+          const bayTopY = yBot + 1.065;
+          const lowerGeom = buildLowerPlinthGeom(bayBotY);
+          const bayH = bayTopY - bayBotY;
+          const bayCenterY = (bayBotY + bayTopY) / 2;
+          const upperMidY = bayTopY + (aisleTop - bayTopY) / 2;
+
+          const wardrobeFrameH = Math.max(0.6, aisleTop - yBot - 0.02);
+          const wardrobeFrameY = yBot + wardrobeFrameH / 2 + 0.005;
+          const wardrobeFrameW = Math.max(0.24, w - archStep - 0.04);
+          const wardrobeFrameX = inwardSign * (archStep / 2);
+
+          return (
+            <group name="wardrobe-fridge-tower">
+              {/* 3030 aluminium structural tower with fridge & bungee-shelf rails */}
+              {isAlu && (
+                <group position={[wardrobeFrameX, wardrobeFrameY, 0]}>
+                  <AluProfileFrame
+                    width={wardrobeFrameW}
+                    height={wardrobeFrameH}
+                    depth={d - 0.01}
+                    profile="3030"
+                    finish={aluFrameFinish}
+                    baysZ={1}
+                    shelfYs={[
+                      bayBotY - wardrobeFrameY,
+                      bayTopY - wardrobeFrameY,
+                      upperMidY - wardrobeFrameY,
+                    ]}
+                    diagonalBraces
+                    brackets
+                    emissive={emissive}
+                    emissiveIntensity={emissiveIntensity}
+                  />
+                </group>
+              )}
+              {showSkin && (
+                <>
+                  {/* Lower ventilated utility plinth */}
+                  <mesh geometry={lowerGeom} castShadow={!itemXray} receiveShadow={!itemXray}>
+                    <meshStandardMaterial {...shellMat} />
+                    <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
+                  </mesh>
+                  {/* Slim left/right side cheeks framing the open waist-height fridge bay */}
+                  {([-1, 1] as const).map((sz) => (
+                    <mesh
+                      key={`bay-cheek-${sz}`}
+                      position={[0, bayCenterY, sz * (d / 2 - 0.012)]}
+                      castShadow={!itemXray}
+                      receiveShadow={!itemXray}
+                    >
+                      <boxGeometry args={[w - 0.02, bayH, 0.016]} />
+                      <meshStandardMaterial {...shellMat} />
+                      <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
+                    </mesh>
+                  ))}
+                  {/* Open upper bungee-cord shelves (2 bays, no front door) */}
+                  {renderBungeeShelves(bayTopY, 2)}
+                  {/* Lower ventilated utility access door (water heater) */}
+                  <mesh position={[doorX, lowerDoorY, 0]} castShadow={!itemXray} receiveShadow={!itemXray}>
+                    <boxGeometry args={[0.014, lowerDoorH, d - 0.036]} />
+                    <meshStandardMaterial {...shellMat} />
+                    <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
+                  </mesh>
+                  {[-0.08, 0, 0.08].map((ly) => (
+                    <mesh key={`louver-${ly}`} position={[doorX + inwardSign * 0.01, lowerDoorY + ly, 0]}>
+                      <boxGeometry args={[0.005, 0.016, d * 0.56]} />
+                      <meshStandardMaterial color="#1e293b" roughness={0.6} />
+                    </mesh>
+                  ))}
+                </>
+              )}
+            </group>
+          );
+        }
+
+        const shelfStartY = yBot + 0.39;
+        const lowerGeom = buildLowerPlinthGeom(shelfStartY);
+        const openShelfH = Math.max(0.6, aisleTop - shelfStartY);
+        const shelfBayCount = 4;
+        const stdFrameH = Math.max(0.6, aisleTop - yBot - 0.02);
+        const stdFrameY = yBot + stdFrameH / 2 + 0.005;
+        const stdFrameW = Math.max(0.24, w - archStep - 0.04);
+        const stdFrameX = inwardSign * (archStep / 2);
+        const aluShelfYs = Array.from(
+          { length: shelfBayCount },
+          (_, i) => shelfStartY + (openShelfH * i) / shelfBayCount - stdFrameY,
+        );
 
         return (
           <group name="wardrobe-closet">
-            {/* Contoured floor-to-ceiling marine-ply carcass */}
-            <mesh geometry={geom} castShadow={!itemXray} receiveShadow={!itemXray}>
-              <meshStandardMaterial {...shellMat} />
-              <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
-            </mesh>
-            {/* Upper hanging wardrobe door + vertical brushed handle */}
-            <mesh position={[doorX, upperDoorY, 0]} castShadow={!itemXray} receiveShadow={!itemXray}>
-              <boxGeometry args={[0.014, upperDoorH, d - 0.036]} />
-              <meshStandardMaterial {...shellMat} />
-              <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
-            </mesh>
-            <mesh position={[doorX + inwardSign * 0.016, yBot + 0.96, -d * 0.32]}>
-              <boxGeometry args={[0.016, 0.18, 0.02]} />
-              <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.28} />
-            </mesh>
-            {/* Lower ventilated utility access door (houses water heater) */}
-            <mesh position={[doorX, lowerDoorY, 0]} castShadow={!itemXray} receiveShadow={!itemXray}>
-              <boxGeometry args={[0.014, lowerDoorH, d - 0.036]} />
-              <meshStandardMaterial {...shellMat} />
-              <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
-            </mesh>
-            {[-0.08, 0, 0.08].map((ly) => (
-              <mesh key={`louver-${ly}`} position={[doorX + inwardSign * 0.01, lowerDoorY + ly, 0]}>
-                <boxGeometry args={[0.005, 0.016, d * 0.56]} />
-                <meshStandardMaterial color="#1e293b" roughness={0.6} />
-              </mesh>
-            ))}
-            {/* Internal shelf above utility bay & chrome clothes rail (visible in X-Ray) */}
-            <mesh position={[inwardSign * (archStep / 2), yBot + 0.39, 0]}>
-              <boxGeometry args={[w - archStep - 0.03, 0.018, d - 0.03]} />
-              <meshStandardMaterial {...shellMat} />
-            </mesh>
-            <mesh position={[inwardSign * 0.06, yBot + 1.48, 0]} rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[0.013, 0.013, d - 0.06, 12]} />
-              <meshStandardMaterial color="#cbd5e1" metalness={0.88} roughness={0.22} />
-            </mesh>
+            {/* 3030 aluminium structural wardrobe frame with shelf rails */}
+            {isAlu && (
+              <group position={[stdFrameX, stdFrameY, 0]}>
+                <AluProfileFrame
+                  width={stdFrameW}
+                  height={stdFrameH}
+                  depth={d - 0.01}
+                  profile="3030"
+                  finish={aluFrameFinish}
+                  baysZ={1}
+                  shelfYs={aluShelfYs}
+                  diagonalBraces
+                  brackets
+                  emissive={emissive}
+                  emissiveIntensity={emissiveIntensity}
+                />
+              </group>
+            )}
+            {showSkin && (
+              <>
+                {/* Lower ventilated utility plinth (houses water heater) */}
+                <mesh geometry={lowerGeom} castShadow={!itemXray} receiveShadow={!itemXray}>
+                  <meshStandardMaterial {...shellMat} />
+                  <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
+                </mesh>
+                {/* Open bungee-cord wardrobe shelves (4 bays, dividers + bungee cords, no front door) */}
+                {renderBungeeShelves(shelfStartY, shelfBayCount)}
+                {/* Lower ventilated utility access door (houses water heater) */}
+                <mesh position={[doorX, lowerDoorY, 0]} castShadow={!itemXray} receiveShadow={!itemXray}>
+                  <boxGeometry args={[0.014, lowerDoorH, d - 0.036]} />
+                  <meshStandardMaterial {...shellMat} />
+                  <Edges color={itemXray ? '#38bdf8' : edgeColor} threshold={20} />
+                </mesh>
+                {[-0.08, 0, 0.08].map((ly) => (
+                  <mesh key={`louver-${ly}`} position={[doorX + inwardSign * 0.01, lowerDoorY + ly, 0]}>
+                    <boxGeometry args={[0.005, 0.016, d * 0.56]} />
+                    <meshStandardMaterial color="#1e293b" roughness={0.6} />
+                  </mesh>
+                ))}
+              </>
+            )}
           </group>
         );
       })()}
@@ -1440,6 +2281,21 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
         );
         return (
           <group name="open-cargo-rack">
+            {/* Lightweight 2020 aluminium T-slot cargo rack skeleton */}
+            {isAlu && (
+              <AluProfileFrame
+                width={w - 0.008}
+                height={h - 0.008}
+                depth={d - 0.006}
+                profile="2020"
+                finish={aluFrameFinish}
+                baysZ={3}
+                diagonalBraces={false}
+                brackets
+                emissive={emissive}
+                emissiveIntensity={emissiveIntensity}
+              />
+            )}
             {/* Solid bottom shelf extending back to meet the angled wall */}
             <mesh position={[bottomX, -h / 2 + panel / 2, 0]} castShadow receiveShadow>
               <boxGeometry args={[bottomW, panel, d]} />
@@ -1555,13 +2411,24 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
                 key={i}
                 position={[0, -h / 2 + 0.01, -d / 2 + 0.07 + (i * (d - 0.14)) / 12]}
               >
-                <boxGeometry args={[w + 0.12, 0.02, 0.07]} />
-                <meshStandardMaterial
-                  {...benchPlyMat}
-                  transparent={sofaBoxesMode === 'xray'}
-                  opacity={sofaBoxesMode === 'xray' ? 0.18 : 1}
-                  depthWrite={sofaBoxesMode !== 'xray'}
-                />
+                <boxGeometry args={[w + 0.12, 0.02, isAlu ? 0.03 : 0.07]} />
+                {isAlu ? (
+                  <meshStandardMaterial
+                    color={aluMeta.color}
+                    metalness={aluMeta.metalness}
+                    roughness={aluMeta.roughness}
+                    transparent={sofaBoxesMode === 'xray'}
+                    opacity={sofaBoxesMode === 'xray' ? 0.25 : 1}
+                    depthWrite={sofaBoxesMode !== 'xray'}
+                  />
+                ) : (
+                  <meshStandardMaterial
+                    {...benchPlyMat}
+                    transparent={sofaBoxesMode === 'xray'}
+                    opacity={sofaBoxesMode === 'xray' ? 0.18 : 1}
+                    depthWrite={sofaBoxesMode !== 'xray'}
+                  />
+                )}
               </mesh>
             ))}
           {/* Bench A's 446 mm armrest laid flat flush with the bench cushions (full sofa length d) */}
@@ -1860,6 +2727,20 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
         />
       )}
 
+      {item.visualType === 'retractableStep' && (
+        <RetractableStepMesh
+          w={w}
+          h={h}
+          d={d}
+          outwardSign={cx >= 0 ? 1 : -1}
+          open={slidingDoorOpen}
+          xray={itemXray}
+          edgeColor={edgeColor}
+          emissive={emissive}
+          emissiveIntensity={emissiveIntensity}
+        />
+      )}
+
       {item.visualType === 'box' && (
         <mesh castShadow receiveShadow>
           <boxGeometry args={[w, h, d]} />
@@ -1873,11 +2754,12 @@ function ComponentMesh({ item, selected, hovered, floorY, hideWorktop, plyTextur
         </mesh>
       )}
 
-      {/* Roof shopping-list items are drawn in RoofEquipment (fans / solar / rack / deflectors). */}
+      {/* Roof & rear-door exterior items are drawn in RoofEquipment / ESprinterShell. */}
       {(item.visualType === 'roofFan' ||
         item.visualType === 'solarPanel' ||
         item.visualType === 'roofRack' ||
-        item.visualType === 'windDeflector') &&
+        item.visualType === 'windDeflector' ||
+        item.visualType === 'rearLadderWheel') &&
         null}
 
       {/* Victron inverter — compact blue unit in the electrical bay */}

@@ -79,6 +79,7 @@ export function InspectorPanel() {
     setTableFinish,
     cushionMaterial,
     setCushionMaterial,
+    constructionMode,
   } = useVanStore();
 
   if (uiHidden || !selectedComponentId) return null;
@@ -86,7 +87,7 @@ export function InspectorPanel() {
   const selected = components.find((c) => c.id === selectedComponentId);
   if (!selected) return null;
 
-  const est = getEstimatedSpecs(selected);
+  const est = getEstimatedSpecs(selected, constructionMode);
   const activeMode: ShellVisibilityMode = !selected.visible
     ? 'hidden'
     : itemModes[selected.id] ?? 'solid';

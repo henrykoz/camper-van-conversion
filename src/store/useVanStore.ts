@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { DriveSide, FloorVariant } from '../data/vanSpecs';
+import { GEN1_55KWH_PAYLOAD_LIMIT_KG } from '../data/payloadCalculator';
 import type { FanPosition, SolarLayoutId } from '../components/scene/RoofEquipment';
 import type {
   CushionMaterial,
@@ -15,9 +16,19 @@ import type {
 } from '../components/scene/CargoFloor';
 import type { LTrackFinish } from '../components/scene/LTrackSystem';
 import type { BunkFrameFinish } from '../components/scene/HangingBunk';
+import type {
+  AluFrameFinish,
+  AluFrameReveal,
+  ConstructionMode,
+} from '../components/scene/AluProfileFrame';
 import type { PeoplePose } from '../components/scene/ScalePeople';
 import {
   CamperComponent,
+  DEFAULT_FRONT_LOUNGE_CONFIG,
+  FRONT_LOUNGE_VARIANTS,
+  FrontLoungeConfig,
+  FrontLoungeVariantId,
+  getFrontLoungePresetComponents,
   LAYOUT_PRESETS,
   LayoutPresetId,
 } from '../data/starterComponents';
@@ -52,9 +63,14 @@ export interface ShellVisibility {
 function getComponentsForPreset(
   presetId: LayoutPresetId,
   driveSide: DriveSide,
+  frontLoungeConfig: FrontLoungeConfig = DEFAULT_FRONT_LOUNGE_CONFIG,
 ): CamperComponent[] {
   const flip = driveSide === 'RHD' ? -1 : 1;
-  return LAYOUT_PRESETS[presetId].components.map((c) => ({
+  const base =
+    presetId === 'front-lounge'
+      ? getFrontLoungePresetComponents(frontLoungeConfig)
+      : LAYOUT_PRESETS[presetId].components;
+  return base.map((c) => ({
     ...c,
     position: {
       ...c.position,
@@ -90,17 +106,23 @@ const DEFAULT_PERSISTED_SETTINGS = {
   showCabTable: false,
   galleyExtensionOpen: false,
   sinkCoverOn: false,
+  kitchenDoorsOpen: false,
+  fridgeDoorOpen: false,
   rearShowerOpen: false,
   payloadWetWater: true,
   payloadAdults: 3 as 1 | 2 | 3,
-  payloadLimitKg: 950 as 750 | 950 | 1100,
+  payloadLimitKg: GEN1_55KWH_PAYLOAD_LIMIT_KG,
   fanPosition: 'front' as FanPosition,
   solarRackMode: 'solid' as ShellVisibilityMode,
+  windDeflectorsMode: 'solid' as ShellVisibilityMode,
   solarPanelsMode: 'solid' as ShellVisibilityMode,
   solarLayoutId: 'fourPack' as SolarLayoutId,
   showWallLining: true,
   showCeilingLining: true,
   showInsulation: true,
+  constructionMode: 'alu' as ConstructionMode,
+  aluFrameFinish: 'silver' as AluFrameFinish,
+  aluFrameReveal: 'skinned' as AluFrameReveal,
   showFloor: true,
   subfloorThickness: 12 as SubfloorThickness,
   floorMaterial: 'lvt' as FloorMaterial,
@@ -141,6 +163,7 @@ const DEFAULT_PERSISTED_SETTINGS = {
   showDimensions: false,
   cameraPreset: 'perspective' as CameraPreset,
   layoutPreset: 'lengthwise-twin' as LayoutPresetId,
+  frontLoungeConfig: { ...DEFAULT_FRONT_LOUNGE_CONFIG } as FrontLoungeConfig,
   activeTab: 'layout' as WorkbenchTab,
   workbenchCollapsed: false,
 };
@@ -175,20 +198,28 @@ interface VanState {
   galleyExtensionOpen: boolean;
   /** Flush drop-in hardwood cutting board covering the recessed galley sink */
   sinkCoverOn: boolean;
+  /** Opens kitchen galley doors, drawer unit, and overhead cabinet doors to inspect inside */
+  kitchenDoorsOpen: boolean;
+  /** Opens the LIKEEM 59L fridge door to inspect shelves & door clearance */
+  fridgeDoorOpen: boolean;
   /** Rear-door outdoor shower wand, curtain frame & teak mat */
   rearShowerOpen: boolean;
   /** Payload calculator settings */
   payloadWetWater: boolean;
   payloadAdults: 1 | 2 | 3;
-  payloadLimitKg: 750 | 950 | 1100;
+  payloadLimitKg: number;
   fanPosition: FanPosition;
   solarRackMode: ShellVisibilityMode;
+  windDeflectorsMode: ShellVisibilityMode;
   solarPanelsMode: ShellVisibilityMode;
   /** Roof solar packing — default four 200 W Renogy-class panels */
   solarLayoutId: SolarLayoutId;
   showWallLining: boolean;
   showCeilingLining: boolean;
   showInsulation: boolean;
+  constructionMode: ConstructionMode;
+  aluFrameFinish: AluFrameFinish;
+  aluFrameReveal: AluFrameReveal;
   showFloor: boolean;
   subfloorThickness: SubfloorThickness;
   floorMaterial: FloorMaterial;
@@ -237,6 +268,7 @@ interface VanState {
 
   // Interior components & layout preset
   layoutPreset: LayoutPresetId;
+  frontLoungeConfig: FrontLoungeConfig;
   components: CamperComponent[];
   selectedComponentId: string | null;
 
@@ -255,17 +287,23 @@ interface VanState {
   setShowCabTable: (show: boolean) => void;
   setGalleyExtensionOpen: (open: boolean) => void;
   setSinkCoverOn: (on: boolean) => void;
+  setKitchenDoorsOpen: (open: boolean) => void;
+  setFridgeDoorOpen: (open: boolean) => void;
   setRearShowerOpen: (open: boolean) => void;
   setPayloadWetWater: (wet: boolean) => void;
   setPayloadAdults: (adults: 1 | 2 | 3) => void;
-  setPayloadLimitKg: (limit: 750 | 950 | 1100) => void;
+  setPayloadLimitKg: (limit: number) => void;
   setFanPosition: (pos: FanPosition) => void;
   setSolarRackMode: (mode: ShellVisibilityMode) => void;
+  setWindDeflectorsMode: (mode: ShellVisibilityMode) => void;
   setSolarPanelsMode: (mode: ShellVisibilityMode) => void;
   setSolarLayoutId: (id: SolarLayoutId) => void;
   setShowWallLining: (show: boolean) => void;
   setShowCeilingLining: (show: boolean) => void;
   setShowInsulation: (show: boolean) => void;
+  setConstructionMode: (mode: ConstructionMode) => void;
+  setAluFrameFinish: (finish: AluFrameFinish) => void;
+  setAluFrameReveal: (reveal: AluFrameReveal) => void;
   setShowFloor: (show: boolean) => void;
   setSubfloorThickness: (thickness: SubfloorThickness) => void;
   setFloorMaterial: (material: FloorMaterial) => void;
@@ -309,6 +347,8 @@ interface VanState {
   setCameraPreset: (preset: CameraPreset) => void;
   requestScreenshot: () => void;
   setLayoutPreset: (presetId: LayoutPresetId) => void;
+  setFrontLoungeConfig: (patch: Partial<FrontLoungeConfig>) => void;
+  applyFrontLoungeVariant: (variantId: FrontLoungeVariantId) => void;
   toggleComponentVisibility: (id: string) => void;
   setAllComponentsVisible: (visible: boolean) => void;
   selectComponent: (id: string | null) => void;
@@ -325,6 +365,7 @@ interface VanState {
 function getFreshDefaults() {
   return {
     ...DEFAULT_PERSISTED_SETTINGS,
+    frontLoungeConfig: { ...DEFAULT_FRONT_LOUNGE_CONFIG },
     rearFacing: { ...DEFAULT_PERSISTED_SETTINGS.rearFacing },
     shell: { ...DEFAULT_PERSISTED_SETTINGS.shell },
     itemModes: {},
@@ -383,6 +424,8 @@ export const useVanStore = create<VanState>()(
   setShowCabTable: (showCabTable) => set({ showCabTable }),
   setGalleyExtensionOpen: (galleyExtensionOpen) => set({ galleyExtensionOpen }),
   setSinkCoverOn: (sinkCoverOn) => set({ sinkCoverOn }),
+  setKitchenDoorsOpen: (kitchenDoorsOpen) => set({ kitchenDoorsOpen }),
+  setFridgeDoorOpen: (fridgeDoorOpen) => set({ fridgeDoorOpen }),
   setRearShowerOpen: (rearShowerOpen) =>
     set((state) => {
       if (!rearShowerOpen) return { rearShowerOpen: false };
@@ -400,11 +443,15 @@ export const useVanStore = create<VanState>()(
   setPayloadLimitKg: (payloadLimitKg) => set({ payloadLimitKg }),
   setFanPosition: (fanPosition) => set({ fanPosition }),
   setSolarRackMode: (solarRackMode) => set({ solarRackMode }),
+  setWindDeflectorsMode: (windDeflectorsMode) => set({ windDeflectorsMode }),
   setSolarPanelsMode: (solarPanelsMode) => set({ solarPanelsMode }),
   setSolarLayoutId: (solarLayoutId) => set({ solarLayoutId }),
   setShowWallLining: (showWallLining) => set({ showWallLining }),
   setShowCeilingLining: (showCeilingLining) => set({ showCeilingLining }),
   setShowInsulation: (showInsulation) => set({ showInsulation }),
+  setConstructionMode: (constructionMode) => set({ constructionMode }),
+  setAluFrameFinish: (aluFrameFinish) => set({ aluFrameFinish }),
+  setAluFrameReveal: (aluFrameReveal) => set({ aluFrameReveal }),
   setShowFloor: (showFloor) => set({ showFloor }),
   setSubfloorThickness: (subfloorThickness) => set({ subfloorThickness }),
   setFloorMaterial: (floorMaterial) => set({ floorMaterial }),
@@ -518,10 +565,45 @@ export const useVanStore = create<VanState>()(
       tableExpanded: false,
       galleyExtensionOpen: false,
       sinkCoverOn: false,
+      kitchenDoorsOpen: false,
+      fridgeDoorOpen: false,
       rearShowerOpen: false,
-      components: getComponentsForPreset(layoutPreset, state.driveSide),
+      components: getComponentsForPreset(
+        layoutPreset,
+        state.driveSide,
+        state.frontLoungeConfig,
+      ),
       selectedComponentId: null,
     })),
+
+  setFrontLoungeConfig: (patch) =>
+    set((state) => {
+      const nextConfig: FrontLoungeConfig = {
+        ...state.frontLoungeConfig,
+        ...patch,
+      };
+      if (state.layoutPreset !== 'front-lounge') {
+        return { frontLoungeConfig: nextConfig };
+      }
+      return {
+        frontLoungeConfig: nextConfig,
+        components: getComponentsForPreset('front-lounge', state.driveSide, nextConfig),
+        selectedComponentId: null,
+      };
+    }),
+
+  applyFrontLoungeVariant: (variantId) =>
+    set((state) => {
+      const nextConfig: FrontLoungeConfig = {
+        ...FRONT_LOUNGE_VARIANTS[variantId].config,
+      };
+      return {
+        layoutPreset: 'front-lounge',
+        frontLoungeConfig: nextConfig,
+        components: getComponentsForPreset('front-lounge', state.driveSide, nextConfig),
+        selectedComponentId: null,
+      };
+    }),
 
   toggleComponentVisibility: (id) =>
     set((state) => ({
@@ -548,7 +630,11 @@ export const useVanStore = create<VanState>()(
 
   resetComponentPosition: (id) =>
     set((state) => {
-      const defaults = getComponentsForPreset(state.layoutPreset, state.driveSide);
+      const defaults = getComponentsForPreset(
+        state.layoutPreset,
+        state.driveSide,
+        state.frontLoungeConfig,
+      );
       const target = defaults.find((c) => c.id === id);
       if (!target) return state;
       return {
@@ -565,9 +651,15 @@ export const useVanStore = create<VanState>()(
       tableExpanded: false,
       galleyExtensionOpen: false,
       sinkCoverOn: false,
+      kitchenDoorsOpen: false,
+      fridgeDoorOpen: false,
       rearShowerOpen: false,
       itemModes: {},
-      components: getComponentsForPreset(state.layoutPreset, state.driveSide),
+      components: getComponentsForPreset(
+        state.layoutPreset,
+        state.driveSide,
+        state.frontLoungeConfig,
+      ),
       selectedComponentId: null,
     })),
 
@@ -593,7 +685,7 @@ export const useVanStore = create<VanState>()(
     }),
     {
       name: 'esprinter-camper-visualizer-settings',
-      version: 4,
+      version: 11,
       migrate: (persistedState, version) => {
         const state = (persistedState ?? {}) as Partial<PersistedVanState>;
         if (version < 2 && state.componentOverrides) {
@@ -602,8 +694,35 @@ export const useVanStore = create<VanState>()(
           delete next['electrical-box'];
           state.componentOverrides = next;
         }
-        if (version < 4 && state.layoutPreset === 'front-lounge') {
+        if (version < 8 && state.layoutPreset === 'front-lounge') {
           delete state.componentOverrides;
+        }
+        if (version < 11 && state.componentOverrides) {
+          const next = { ...state.componentOverrides };
+          delete next['water-tank'];
+          delete next['water-pump'];
+          delete next['grey-water-tank'];
+          state.componentOverrides = next;
+        }
+        if (version < 9) {
+          state.driveSide = 'RHD';
+          state.floorVariant = 'FWD_LOW';
+          state.payloadLimitKg = GEN1_55KWH_PAYLOAD_LIMIT_KG;
+        }
+        if (version < 5 && state.frontLoungeConfig) {
+          state.frontLoungeConfig = {
+            ...state.frontLoungeConfig,
+            sofaArm: 'full',
+          };
+        }
+        if (version < 6 && state.frontLoungeConfig) {
+          const ks = state.frontLoungeConfig.kitchenStyle as string;
+          if (ks !== 'rear-galley-front' && ks !== 'rear-fridge-front' && ks !== 'compact-tower') {
+            state.frontLoungeConfig = {
+              ...state.frontLoungeConfig,
+              kitchenStyle: 'rear-galley-front',
+            };
+          }
         }
         return state;
       },
@@ -632,7 +751,7 @@ export const useVanStore = create<VanState>()(
           shell: persistedShell,
           rearFacing: persistedRearFacing,
           layoutPreset: persistedPreset,
-          driveSide: persistedDriveSide,
+          frontLoungeConfig: persistedFrontLoungeConfig,
           ...rest
         } = persisted;
 
@@ -641,12 +760,30 @@ export const useVanStore = create<VanState>()(
             ? persistedPreset
             : currentState.layoutPreset;
 
-        const driveSide: DriveSide =
-          persistedDriveSide === 'LHD' || persistedDriveSide === 'RHD'
-            ? persistedDriveSide
-            : currentState.driveSide;
+        // Locked to UK (RHD) Gen1 55 kWh FWD L2H2
+        const driveSide: DriveSide = 'RHD';
+        const floorVariant: FloorVariant = 'FWD_LOW';
+        const payloadLimitKg = GEN1_55KWH_PAYLOAD_LIMIT_KG;
 
-        const mergedComponents = getComponentsForPreset(layoutPreset, driveSide).map((c) => {
+        const rawKitchenStyle = persistedFrontLoungeConfig?.kitchenStyle as string | undefined;
+        const validKitchenStyle =
+          rawKitchenStyle === 'rear-galley-front' ||
+          rawKitchenStyle === 'rear-fridge-front' ||
+          rawKitchenStyle === 'compact-tower'
+            ? rawKitchenStyle
+            : DEFAULT_FRONT_LOUNGE_CONFIG.kitchenStyle;
+
+        const frontLoungeConfig: FrontLoungeConfig = {
+          ...DEFAULT_FRONT_LOUNGE_CONFIG,
+          ...(persistedFrontLoungeConfig ?? {}),
+          kitchenStyle: validKitchenStyle,
+        };
+
+        const mergedComponents = getComponentsForPreset(
+          layoutPreset,
+          driveSide,
+          frontLoungeConfig,
+        ).map((c) => {
           const override = componentOverrides?.[c.id];
           if (!override) return c;
           const pos = override.position;
@@ -680,7 +817,10 @@ export const useVanStore = create<VanState>()(
           ...currentState,
           ...safeRest,
           driveSide,
+          floorVariant,
+          payloadLimitKg,
           layoutPreset,
+          frontLoungeConfig,
           shell: {
             ...currentState.shell,
             ...(persistedShell ?? {}),
